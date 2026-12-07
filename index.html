@@ -41,6 +41,10 @@ nav[hidden]{display:none!important}
 header{background:var(--main);color:var(--onmain);padding:16px max(4vw,16px) 0}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:760px;margin:auto}
 header h1{font-size:clamp(24px,6vw,32px)}
+.hdr-r{display:flex;align-items:center;gap:10px}
+.who{position:relative;width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;background:var(--onmain);color:var(--main);font:600 16px Fredoka,sans-serif;flex:none}
+.who i{position:absolute;right:-1px;bottom:-1px;width:14px;height:14px;border-radius:50%;border:2.5px solid var(--main);background:#d93a2f}
+.who i.on{background:#2fbf6a}
 .brand{display:flex;align-items:center;gap:12px}.brand img{width:44px;height:44px;border-radius:12px;box-shadow:0 0 0 2px rgb(255 255 255 / .35);flex:none}
 .mode{display:flex;background:rgb(255 255 255 / .16);border-radius:999px;padding:4px}
 .mode button{background:none;color:inherit;border-radius:999px;padding:8px 16px;position:relative;overflow:hidden}
@@ -61,22 +65,26 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
 <header>
   <div class="top">
     <div class="brand"><img src="icon.svg" alt="" width="44" height="44"><h1 id="title">Les glucides de Louise</h1></div>
+    <div class="hdr-r"><button class="who" id="who" aria-label="Compte"><span id="whoI">?</span><i id="whoDot"></i></button>
     <div class="mode" role="group" aria-label="Mode">
       <button id="mParent" aria-pressed="true">Parents</button>
       <button id="mKid" aria-pressed="false">Louise</button>
-    </div>
+    </div></div>
   </div>
   <div id="sync"></div>
   <nav id="tabs" role="tablist">
     <button role="tab" data-t="repas" aria-selected="true">Repas</button>
     <button role="tab" data-t="materiel" aria-selected="false">Pompe &amp; capteur</button>
     <button role="tab" data-t="journal" aria-selected="false">Journal</button>
+    <button role="tab" data-t="suivi" aria-selected="false">Suivi</button>
     <button role="tab" data-t="recettes" aria-selected="false">Recettes</button>
     <button role="tab" data-t="aliments" aria-selected="false">Aliments</button>
     <button role="tab" data-t="reglages" aria-selected="false">Réglages</button>
   </nav>
 </header>
 
+<div class="toast" id="toast" role="status" hidden></div>
+<style>.toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:20;max-width:min(92vw,520px);background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;font-weight:700;box-shadow:0 8px 24px rgb(0 0 0 / .25)}.toast[hidden]{display:none}</style>
 <main>
 <div class="alerts" id="alerts"></div>
 
@@ -173,6 +181,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
 <style>
 .blist{display:grid;gap:8px}
 .bi{display:grid;grid-template-columns:60px minmax(0,1fr) 88px 88px 104px 44px;gap:10px;align-items:center;background:var(--soft);border-radius:16px;padding:8px 10px;border:2px solid transparent}
+#adminInfo .gi{background:var(--bg);border:1.5px solid var(--line)}
 .bi.fixed{border-color:var(--sun)}.bi.mine{border-color:var(--main)}
 .bi .e{font-size:40px;line-height:1;text-align:center}
 .bi .emo,.emo{font-size:26px;padding:4px;text-align:center}
@@ -197,6 +206,30 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
   <button class="ghost wide" id="jMore" hidden>Voir les jours précédents</button>
 </section>
 
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.kpi{background:var(--soft);border-radius:16px;padding:12px 14px}.kpi b{display:block;font:600 28px/1.1 Fredoka,sans-serif;color:var(--main)}.kpi small{color:var(--mut)}
+.kpi .d{font-weight:800;font-size:14px}
+.fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin:8px 0}.leg span{display:inline-flex;align-items:center;gap:6px}.leg i{width:14px;height:4px;border-radius:2px;display:inline-block}
+.cchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cchips button{min-height:36px;padding:4px 10px;font-size:13px;border-radius:99px;background:var(--bg);border:2px solid var(--line)}
+.cchips button[aria-pressed=true]{color:#fff}
+.bars .br{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bars .tr{display:grid;gap:3px}.bars .tr i{display:block;height:10px;border-radius:5px;min-width:2px}
+.bars .num{font-size:13px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.mt{width:100%;border-collapse:collapse;font-size:14px}.mt th,.mt td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.mt th:first-child,.mt td:first-child{text-align:left}
+</style>
+<section id="suivi" hidden>
+  <div class="row"><div><label for="mA">Mois suivi</label><input id="mA" type="month"></div><div><label for="mB">Comparer avec</label><input id="mB" type="month"></div></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="card"><h2>Glucides par jour</h2><div class="leg" id="legG"></div><div class="fig"><svg id="chG" role="img" aria-label="Glucides par jour"></svg></div></div>
+  <div class="card"><h2>Quantités mangées par catégorie</h2><p class="hint">Grammes par jour, pour le mois suivi. Touche une catégorie pour l'afficher ou la cacher.</p>
+    <div class="cchips" id="cChips"></div><div class="fig"><svg id="chC" role="img" aria-label="Quantités par catégorie"></svg></div></div>
+  <div class="card"><h2>Moyenne par jour : les deux mois</h2><p class="hint">Grammes mangés par jour renseigné. Barre pleine : mois suivi ; barre claire : mois comparé.</p><div class="bars" id="bars"></div></div>
+  <div class="card"><h2>Jour par jour</h2><div class="scroll"><table class="mt" id="mTab"></table></div></div>
+</section>
+
 <section id="recettes" hidden>
   <div class="card">
     <h2>Nouvelle recette</h2>
@@ -218,6 +251,9 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
   </div>
   <h2 style="margin:8px 0">Recettes enregistrées</h2>
   <ul class="list l3" id="rList"></ul>
+  <h2 style="margin:26px 0 4px">Idées de recettes pour Louise</h2>
+  <p class="hint">Des plats d'enfant ordinaires : avec un diabète de type 1, aucun aliment n'est interdit, l'essentiel est de bien compter. Glucides calculés à partir des valeurs de l'appli, à vérifier. Pour un résultat exact, touche « Ajouter à mes recettes » puis pèse le plat cuit. À adapter avec la diététicienne de l'équipe.</p>
+  <div class="blist" id="ideas"></div>
 </section>
 
 <section id="aliments" hidden>
@@ -232,6 +268,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
       <div><label for="aC">Glucides pour 100 g</label><input id="aC" type="number" inputmode="decimal" min="0" max="100"></div>
       <div><label for="aP">Portion habituelle (g)</label><input id="aP" type="number" inputmode="decimal" min="0" placeholder="facultatif"></div>
     </div>
+    <div style="margin-top:12px"><label for="aCat">Catégorie</label><select id="aCat"></select></div>
     <label class="follow" style="margin-top:12px"><input type="checkbox" id="aNc"> Ne compte pas dans les glucides (noté dans le repas à 0 g)</label>
     <button class="btn wide" id="aSave">Ajouter</button>
   </div>
@@ -268,8 +305,11 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
   </div>
   <div class="card">
     <h2>Rappels</h2>
-    <p class="hint">Les alertes s'affichent en haut de l'appli. Pour être prévenu même appli fermée, utilise « Ajouter à l'agenda » sur chaque élément de la pompe.</p>
-    <button class="ghost wide" id="nOn">Activer les notifications quand l'appli est ouverte</button>
+    <p class="hint">Quand l'appli est ouverte (ou encore active en arrière-plan), le téléphone affiche une notification pour les changements de pompe ou de capteur à faire et pour les repas enregistrés par un autre membre. Appli fermée, ce sont les rappels mis dans l'agenda du téléphone qui préviennent.</p>
+    <button class="ghost wide" id="nOn">Activer les notifications du téléphone</button>
+    <label class="follow" style="margin-top:12px"><input type="checkbox" id="nMeal"> Me prévenir quand un autre membre enregistre un repas</label>
+    <button class="ghost wide" id="icsAll">Mettre tous les rappels de la pompe dans l'agenda</button>
+    <p class="hint" id="icsMsg"></p>
   </div>
   <div class="card">
     <h2>Sauvegarde</h2>
@@ -343,6 +383,18 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
 <script>
 {
 // [nom, glucides/100 g, portion habituelle (g), dessin, portion dite à l'enfant]
+const CATS=["Féculents","Fruits","Légumes","Viandes, poissons, œufs","Produits laitiers","Produits sucrés","Boissons","Matières grasses","Plats maison","Autres"];
+const CAT_COL={"Féculents":"#d08a12","Fruits":"#e0457b","Légumes":"#2e9e5b","Viandes, poissons, œufs":"#9a5b35","Produits laitiers":"#3b82c4","Produits sucrés":"#9b59c9","Boissons":"#e07b39","Matières grasses":"#a39a1f","Plats maison":"#178a9c","Autres":"#7a8a8f"};
+const CAT_OF={};
+for(const [c,L] of Object.entries({
+ "Féculents":["Pâtes cuites","Riz cuit","Semoule cuite","Pommes de terre vapeur","Purée de pommes de terre","Frites","Lentilles cuites","Pois chiches cuits","Haricots rouges cuits","Quinoa cuit","Maïs doux","Petits pois cuits","Baguette","Pain de mie (1 tranche ≈ 25 g)","Pain complet","Biscotte (1 ≈ 10 g)","Corn flakes","Céréales au chocolat","Flocons d'avoine","Pâtes sèches (crues)","Riz cru","Semoule crue","Farine de blé","Pommes de terre crues","Lentilles sèches (crues)"],
+ "Fruits":["Compote sans sucre ajouté","Compote sucrée","Pomme","Banane","Poire","Orange","Clémentine","Raisin","Fraises","Kiwi","Melon","Pastèque","Abricot","Pêche","Mangue","Ananas","Cerises","Raisins secs"],
+ "Légumes":["Carottes cuites","Tomate","Haricots verts cuits","Courgette cuite","Brocoli cuit","Concombre","Salade verte","Betterave cuite","Soupe de légumes","Carottes crues","Courgette crue"],
+ "Viandes, poissons, œufs":["Viande ou poisson","Œuf","Jambon"],
+ "Produits laitiers":["Yaourt nature","Yaourt aux fruits sucré","Fromage blanc nature","Petit-suisse nature","Lait demi-écrémé","Lait chocolaté","Crème dessert chocolat","Fromage"],
+ "Produits sucrés":["Croissant","Pain au chocolat","Brioche","Crêpe nature","Quatre-quarts","Biscuit sec, petit-beurre (1 ≈ 8 g)","Glace vanille","Chocolat au lait","Pâte à tartiner","Confiture","Miel","Sucre (1 morceau ≈ 5 g)","Bonbons gélifiés"],
+ "Boissons":["Jus d'orange","Soda sucré"],
+ "Matières grasses":["Beurre"]}))for(const n of L)CAT_OF[n]=c;
 const NC_DEFAULT=new Set(["Viande ou poisson","Œuf","Jambon","Fromage","Beurre","Salade verte"]);
 const BASE=[
 ["Pâtes cuites",30,150,"🍝","une assiette de pâtes"],["Riz cuit",28,150,"🍚","une assiette de riz"],["Semoule cuite",24,150,"🥣","une assiette de semoule"],
@@ -368,8 +420,10 @@ const BASE=[
 ["Chocolat au lait",56,20,"🍫","du chocolat"],["Pâte à tartiner",57,15,"🍫","de la pâte à tartiner"],["Confiture",60,20,"🍯","de la confiture"],
 ["Miel",80,10,"🍯","du miel"],["Sucre (1 morceau ≈ 5 g)",100,5,"🍬","un morceau de sucre"],["Bonbons gélifiés",77,20,"🍬","des bonbons"],
 ["Jus d'orange",9,200,"🧃","un verre de jus d'orange"],["Soda sucré",11,250,"🥤","une canette de soda"],["Chips",50,30,"🥔","des chips"],["Ketchup",25,15,"🍅","du ketchup"],
-["Viande ou poisson",0,100,"🍗","de la viande"],["Œuf",1,50,"🥚","un œuf"],["Jambon",1,40,"🍖","du jambon"],["Fromage",0,30,"🧀","du fromage"],["Beurre",1,10,"🧈","du beurre"]
-].map(([n,c,p,e,l],i)=>({id:"b"+i,n,c,p,e,l,src:"base",nc:NC_DEFAULT.has(n)}));
+["Viande ou poisson",0,100,"🍗","de la viande"],["Œuf",1,50,"🥚","un œuf"],["Jambon",1,40,"🍖","du jambon"],["Fromage",0,30,"🧀","du fromage"],["Beurre",1,10,"🧈","du beurre"],
+["Pâtes sèches (crues)",70,60,"🍝","des pâtes"],["Riz cru",78,50,"🍚","du riz"],["Semoule crue",72,50,"🥣","de la semoule"],["Farine de blé",74,20,"🌾","de la farine"],
+["Pommes de terre crues",16,150,"🥔","des pommes de terre"],["Lentilles sèches (crues)",48,50,"🫘","des lentilles"],["Carottes crues",7,80,"🥕","des carottes"],["Courgette crue",2,100,"🥒","de la courgette"]
+].map(([n,c,p,e,l],i)=>({id:"b"+i,n,c,p,e,l,src:"base",nc:NC_DEFAULT.has(n),cat:CAT_OF[n]||"Autres"}));
 const EMOJIS=["🍽️","🍎","🍌","🍇","🍓","🍊","🍐","🍑","🥝","🍍","🥭","🍒","🍉","🍈","🥕","🥔","🌽","🥦","🥒","🍅","🥬","🫛","🫘","🍝","🍚","🥣","🍞","🥖","🥐","🥞","🧇","🍕","🍔","🌭","🌮","🥪","🍟","🍗","🍖","🐟","🥚","🧀","🧈","🥛","🍮","🍦","🍰","🧁","🍪","🍫","🍬","🍯","🧃","🥤","🍲","🥗"];
 
 const DAY=86400000;
@@ -381,8 +435,8 @@ const SITES=["Ventre gauche","Ventre droit","Bras gauche","Bras droit","Fesse ga
 const COLS=["aliments","recettes","repas","materiel","changes","prefs","corrections"];
 
 const S={aliments:[],recettes:[],repas:[],materiel:[],changes:[],prefs:[],corrections:[]};
-const baseEff=()=>BASE.map(f=>{const o=S.corrections.find(x=>x.id===f.id);return o?{...f,c:+o.c>=0?+o.c:f.c,p:+o.p>0?+o.p:f.p,nc:o.nc!=null?!!o.nc:f.nc,fixed:true}:f});
-const mineEff=()=>S.aliments.map(a=>({id:a.id,n:String(a.n),c:+a.c||0,p:+a.p||0,e:EMOJIS.includes(a.e)?a.e:"🍽️",l:String(a.n).toLowerCase(),nc:!!a.nc,src:"mine"}));
+const baseEff=()=>BASE.map(f=>{const o=S.corrections.find(x=>x.id===f.id);return o?{...f,c:+o.c>=0?+o.c:f.c,p:+o.p>0?+o.p:f.p,nc:o.nc!=null?!!o.nc:f.nc,cat:CATS.includes(o.cat)?o.cat:f.cat,fixed:true}:f});
+const mineEff=()=>S.aliments.map(a=>({id:a.id,n:String(a.n),c:+a.c||0,p:+a.p||0,e:EMOJIS.includes(a.e)?a.e:"🍽️",l:String(a.n).toLowerCase(),nc:!!a.nc,cat:CATS.includes(a.cat)?a.cat:"Autres",src:"mine"}));
 let db=null,meal=[],cur=null,ing=[],tts=null,mode="parent",tab="repas",days=14,openChg=null,chgSite=null,game=1,round=null,manualW=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -397,9 +451,9 @@ const localInput=d=>ymd(d)+"T"+hm(d);
 const dateFr=ms=>new Date(ms).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.find(p=>p.id==="main")||{});
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
-let fb=null,fam=null,famInfo=null;
+let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.1.0";
+const APP_VERSION="1.3.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -485,7 +539,7 @@ async function connectScale(){
 /* ================= Repas ================= */
 function foods(){
   const mine=mineEff();
-  const rec=S.recettes.map(r=>({id:r.id,n:r.n,c:+r.per||0,p:0,src:"rec"}));
+  const rec=S.recettes.map(r=>({id:r.id,n:r.n,c:+r.per||0,p:0,src:"rec",cat:"Plats maison"}));
   return [...mine,...rec,...baseEff()];
 }
 const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
@@ -537,7 +591,7 @@ function renderGear(){
       <div class="row" style="margin-top:10px"><button class="ghost" data-save="${esc(g.id)}">Enregistrer</button><button class="ghost" data-rmg="${esc(g.id)}">Ne plus suivre</button></div></details></div>`;
   }).join("");
   const H=S.changes.slice().sort((a,b)=>b.at-a.at).slice(0,15);
-  $("hist").innerHTML=H.length?H.map(c=>`<li><span><b>${esc(c.itemName)}</b>${c.site?" · "+esc(c.site):""}</span><span class="num hint">${esc(dateFr(c.at))}</span><button class="x" data-dc="${esc(c.id)}" aria-label="Supprimer">×</button></li>`).join(""):`<li class="empty">Aucun changement enregistré.</li>`;
+  $("hist").innerHTML=H.length?H.map(c=>`<li><span><b>${esc(c.itemName)}</b>${c.site?" · "+esc(c.site):""}${c.by?`<br><span class="hint">par ${esc(c.by)}</span>`:""}</span><span class="num hint">${esc(dateFr(c.at))}</span><button class="x" data-dc="${esc(c.id)}" aria-label="Supprimer">×</button></li>`).join(""):`<li class="empty">Aucun changement enregistré.</li>`;
 }
 const lastBackup=()=>{try{return +localStorage.getItem(LS+"-backup-"+(fam||"local"))||0}catch(e){return 0}};
 const isOwner=()=>!!(fb&&fb.auth.currentUser&&famInfo&&famInfo.owner===fb.auth.currentUser.uid);
@@ -553,7 +607,7 @@ const notified=new Set();
 function renderAlerts(){
   const A=alerts();
   $("alerts").innerHTML=mode==="parent"?A.map(a=>`<div class="alert"><span>${esc(a.t)}</span><button data-goto="${a.go||"materiel"}">Voir</button></div>`).join(""):"";
-  if(typeof Notification!=="undefined"&&Notification.permission==="granted")for(const a of A)if(a.k!=="backup"&&!notified.has(a.k)){notified.add(a.k);try{navigator.serviceWorker?.ready.then(r=>r.showNotification("Glucides de "+prefs().name,{body:a.t,icon:"icon-192.png",tag:a.k})).catch(()=>{new Notification(a.t)})}catch(e){}}
+  for(const a of A)if(a.k!=="backup"&&!notified.has(a.k)&&typeof Notification!=="undefined"&&Notification.permission==="granted"){notified.add(a.k);sysNotify("Glucides de "+prefs().name,a.t,a.k)}
 }
 function ics(g){
   const due=new Date(g.last+g.days*DAY),st=d=>d.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
@@ -570,7 +624,7 @@ function renderJournal(){
   $("jList").innerHTML=keys.slice(0,days).map(k=>{
     const L=byDay[k].sort((a,b)=>(a.at||0)-(b.at||0)),t=L.reduce((s,m)=>s+(+m.total||0),0);
     const [y,mo,da]=k.split("-").map(Number),lab=new Date(y,mo-1,da).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
-    return `<div class="day"><h3><span>${esc(lab)}</span><span>${fmt(t)} g</span></h3><ul class="list l3 jr">${L.map(m=>`<li><span><b>${esc(m.type)}</b> <span class="hint">${esc(m.h)}</span><small>${esc((m.items||[]).map(i=>i.n+(+i.w>0?" "+fmt(+i.w)+" g":"")+(i.nc?" (ne compte pas)":"")).join(" · "))}</small></span><span class="num"><b>${fmt(+m.total||0)} g</b></span><span class="acts"><button class="x" data-again="${esc(m.id)}" aria-label="Refaire ce repas" title="Refaire ce repas">↻</button><button class="x" data-dj="${esc(m.id)}" aria-label="Supprimer">×</button></span></li>`).join("")}</ul></div>`;
+    return `<div class="day"><h3><span>${esc(lab)}</span><span>${fmt(t)} g</span></h3><ul class="list l3 jr">${L.map(m=>`<li><span><b>${esc(m.type)}</b> <span class="hint">${esc(m.h)}</span><small>${esc((m.items||[]).map(i=>i.n+(+i.w>0?" "+fmt(+i.w)+" g":"")+(i.nc?" (ne compte pas)":"")).join(" · "))}${m.by?" · saisi par "+esc(m.by):""}</small></span><span class="num"><b>${fmt(+m.total||0)} g</b></span><span class="acts"><button class="x" data-again="${esc(m.id)}" aria-label="Refaire ce repas" title="Refaire ce repas">↻</button><button class="x" data-dj="${esc(m.id)}" aria-label="Supprimer">×</button></span></li>`).join("")}</ul></div>`;
   }).join("");
 }
 function csv(){
@@ -587,7 +641,7 @@ function renderIng(){
   $("rPer").textContent=tot&&ck>0?fmt(tot/ck*100):"–";$("rTot").textContent=ing.length?`Glucides dans tout le plat : ${fmt(tot)} g`:"";
 }
 function renderRec(){$("rList").innerHTML=S.recettes.length?S.recettes.slice().sort((a,b)=>String(a.n).localeCompare(b.n)).map(r=>`<li><span><b>${esc(r.n)}</b><br><span class="hint">${esc((r.items||[]).map(i=>i.n).join(", "))}</span></span><span class="num"><b>${fmt(+r.per||0)} g</b><br><span class="hint">/ 100 g</span></span><button class="x" data-dr="${esc(r.id)}" aria-label="Supprimer">×</button></li>`).join(""):`<li class="empty">Pas encore de recette.</li>`}
-function fillEmo(){const s=$("aE");if(!s.options.length)s.innerHTML=EMOJIS.map(x=>`<option>${x}</option>`).join("")}
+function fillEmo(){const s=$("aE");if(!s.options.length)s.innerHTML=EMOJIS.map(x=>`<option>${x}</option>`).join("");const c=$("aCat");if(!c.options.length)c.innerHTML=CATS.filter(x=>x!=="Plats maison").map(x=>`<option${x==="Autres"?" selected":""}>${x}</option>`).join("")}
 
 /* ================= Mode Louise ================= */
 const bead=()=>prefs().bead||10;
@@ -624,6 +678,106 @@ function renderKid(){
   $("lastMeal").hidden=!m;if(m){const k=nb(+m.total||0);$("lastMeal").innerHTML=`<div class="hint">Ton dernier repas (${esc(String(m.type).toLowerCase())})</div><div class="beads" style="max-width:none;margin:8px 0">${beads(k)}</div><b>${k} bille${k>1?"s":""}</b>`}
 }
 
+/* ================= Indicateur de compte ================= */
+function renderWho(){
+  const u=fb&&fb.auth.currentUser;let m=null,fn=null;try{m=me();fn=fullName}catch(e){}
+  let ini=m&&(m.prenom||m.nom)?((m.prenom||"").charAt(0)+(m.nom||"").charAt(0)):u?(u.email||"?").charAt(0):"";
+  $("whoI").textContent=(ini||"–").toUpperCase();
+  const on=navigator.onLine&&(!fam||syncOK);$("whoDot").classList.toggle("on",on);
+  const t=(u?(m&&fn?fn(m):u.email)+" · ":"Pas de compte · ")+(on?"en réseau":"hors réseau");$("who").title=t;$("who").setAttribute("aria-label",t);
+}
+addEventListener("online",()=>renderWho());addEventListener("offline",()=>renderWho());
+
+/* ================= Notifications ================= */
+function toast(t){const el=$("toast");el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,6000)}
+function sysNotify(title,body,tag){if(typeof Notification==="undefined"||Notification.permission!=="granted")return;
+  try{(navigator.serviceWorker&&navigator.serviceWorker.controller?navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:"icon-192.png",tag})):Promise.reject()).catch(()=>{try{new Notification(title,{body,tag})}catch(e){}})}catch(e){}}
+const mealNotifOn=()=>{try{return localStorage.getItem(LS+"-nmeal")!=="0"}catch(e){return true}};
+let knownMeals=null;
+function checkNewMeals(){
+  const ids=new Set(S.repas.map(m=>m.id));
+  if(knownMeals){const mine=myName();for(const m of S.repas)if(!knownMeals.has(m.id)&&m.by&&m.by!==mine&&Date.now()-(m.at||0)<6*3600000&&mealNotifOn()){
+    const t=`${m.by} a enregistré le ${String(m.type||"repas").toLowerCase()} de ${prefs().name} : ${fmt(+m.total||0)} g de glucides`;toast(t);sysNotify("Repas enregistré",t,"meal-"+m.id)}}
+  knownMeals=ids;
+}
+
+/* ================= Suivi ================= */
+let chipSel=new Set(["Féculents","Légumes","Viandes, poissons, œufs","Fruits"]);
+const ymNow=()=>{const d=new Date();return d.getFullYear()+"-"+p2(d.getMonth()+1)};
+const ymPrev=ym=>{let [y,m]=ym.split("-").map(Number);m--;if(!m){m=12;y--}return y+"-"+p2(m)};
+const ymLabel=ym=>{const [y,m]=ym.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"})};
+function catOfItem(i){if(CATS.includes(i.cat))return i.cat;const f=foods().find(x=>x.n===i.n);return f?f.cat||"Autres":"Autres"}
+function monthStats(ym){
+  const [y,m]=ym.split("-").map(Number),n=new Date(y,m,0).getDate(),gl=Array(n).fill(null),meals=Array(n).fill(0),cat={};
+  for(const c of CATS)cat[c]=Array(n).fill(null);
+  for(const r of S.repas){if(!r.d||r.d.slice(0,7)!==ym)continue;const i=+r.d.slice(8,10)-1;if(!(i>=0&&i<n))continue;
+    gl[i]=(gl[i]||0)+(+r.total||0);meals[i]++;for(const it of r.items||[]){const c=catOfItem(it);cat[c][i]=(cat[c][i]||0)+(+it.w||0)}}
+  for(let i=0;i<n;i++)if(gl[i]!=null)for(const c of CATS)if(cat[c][i]==null)cat[c][i]=0;
+  const days=gl.filter(v=>v!=null).length,sum=a=>a.reduce((s,v)=>s+(v||0),0);
+  const avgCat={};for(const c of CATS)avgCat[c]=days?sum(cat[c])/days:0;
+  return {ym,n,gl,meals,cat,days,avgGl:days?sum(gl)/days:0,avgMeals:days?sum(meals)/days:0,max:Math.max(0,...gl.map(v=>v||0)),avgCat};
+}
+const charts=new Map();
+function niceMax(v){const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e}
+function lineChart(svg,cfg){charts.set(svg,cfg);if(!svg._ro){svg._ro=new ResizeObserver(()=>drawChart(svg));svg._ro.observe(svg)}drawChart(svg)}
+function drawChart(svg){
+  const cfg=charts.get(svg),W=svg.clientWidth,H=svg.clientHeight;if(!cfg||!W||!H)return;
+  const pl=42,pr=12,pt=12,pb=26,n=cfg.n;let mx=0;for(const s of cfg.series)for(const v of s.v)if(v!=null&&v>mx)mx=v;
+  if(!mx){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="14">Pas encore de repas sur cette période</text>`;return}
+  mx=niceMax(mx*1.05);const x=i=>pl+(n<=1?0:i*(W-pl-pr)/(n-1)),y=v=>pt+(H-pt-pb)*(1-v/mx);
+  let o="";for(let k=0;k<=4;k++){const v=mx*k/4,yy=y(v);o+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${pl-6}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--mut)">${Math.round(v)}</text>`}
+  const step=W<520?10:5;for(let i=0;i<n;i++)if(i===0||(i+1)%step===0)o+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--mut)">${i+1}</text>`;
+  o+=`<text x="${pl}" y="${pt-2}" font-size="11" fill="var(--mut)">${esc(cfg.unit)}</text>`;
+  for(const s of cfg.series){let d="",pen=false;s.v.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1);pen=true});
+    o+=`<path d="${d}" fill="none" stroke="${s.col}" stroke-width="${s.w||2.5}" stroke-linejoin="round" stroke-linecap="round"${s.dash?` stroke-dasharray="5 4" opacity=".8"`:""}/>`;
+    if(!s.dash)s.v.forEach((v,i)=>{if(v!=null)o+=`<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${s.col}"><title>${i+1} : ${fmt(v)} ${esc(cfg.unit)}</title></circle>`})}
+  svg.innerHTML=o;
+}
+function renderSuivi(){
+  if(!$("mA").value)$("mA").value=ymNow();if(!$("mB").value)$("mB").value=ymPrev($("mA").value);
+  const A=monthStats($("mA").value),B=monthStats($("mB").value),la=ymLabel(A.ym),lb=ymLabel(B.ym);
+  const dlt=(a,b)=>{if(!b)return"";const d=a-b,pc=Math.round(d/b*100);return `<span class="d" style="color:${d>0?"var(--peachInk)":"var(--ok)"}">${d>0?"+":""}${fmt(d)} (${pc>0?"+":""}${pc} %)</span>`};
+  $("kpis").innerHTML=`<div class="kpi"><small>Glucides par jour · ${esc(la)}</small><b>${fmt(A.avgGl)} g</b>${B.days?`<small>${esc(lb)} : ${fmt(B.avgGl)} g</small> ${dlt(A.avgGl,B.avgGl)}`:""}</div>
+    <div class="kpi"><small>Jours renseignés</small><b>${A.days} / ${A.n}</b><small>${esc(lb)} : ${B.days} / ${B.n}</small></div>
+    <div class="kpi"><small>Repas par jour</small><b>${fmt(A.avgMeals)}</b><small>${esc(lb)} : ${fmt(B.avgMeals)}</small></div>
+    <div class="kpi"><small>Jour le plus élevé</small><b>${fmt(A.max)} g</b><small>${esc(lb)} : ${fmt(B.max)} g</small></div>`;
+  const n=Math.max(A.n,B.n),pad=a=>a.concat(Array(n-a.length).fill(null));
+  $("legG").innerHTML=`<span><i style="background:var(--main)"></i>${esc(la)}</span><span><i style="background:var(--peachInk)"></i>${esc(lb)}</span>`;
+  lineChart($("chG"),{n,unit:"g de glucides",series:[{v:pad(B.gl),col:"var(--peachInk)",dash:true,w:2},{v:pad(A.gl),col:"var(--main)"}]});
+  const used=CATS.filter(c=>A.avgCat[c]>0||B.avgCat[c]>0);
+  $("cChips").innerHTML=(used.length?used:CATS.slice(0,4)).map(c=>`<button data-cat="${esc(c)}" aria-pressed="${chipSel.has(c)}" style="${chipSel.has(c)?`background:${CAT_COL[c]};border-color:${CAT_COL[c]}`:`border-color:${CAT_COL[c]}`}">${esc(c)}</button>`).join("");
+  lineChart($("chC"),{n:A.n,unit:"g mangés",series:CATS.filter(c=>chipSel.has(c)).map(c=>({v:A.cat[c],col:CAT_COL[c]}))});
+  const mxb=Math.max(1,...used.map(c=>Math.max(A.avgCat[c],B.avgCat[c])));
+  $("bars").innerHTML=used.length?used.map(c=>`<div class="br"><span>${esc(c)}</span><span class="tr"><i style="width:${A.avgCat[c]/mxb*100}%;background:${CAT_COL[c]}"></i><i style="width:${B.avgCat[c]/mxb*100}%;background:${CAT_COL[c]};opacity:.35"></i></span><span class="num"><b>${Math.round(A.avgCat[c])} g</b><br><span class="hint">${Math.round(B.avgCat[c])} g</span></span></div>`).join(""):`<p class="empty">Pas encore de repas sur ces deux mois.</p>`;
+  const cols=["Féculents","Légumes","Viandes, poissons, œufs","Fruits","Produits laitiers","Produits sucrés"];
+  const [yy,mm]=A.ym.split("-").map(Number),rows=[];for(let i=A.n-1;i>=0;i--)if(A.gl[i]!=null)rows.push(`<tr><td>${esc(new Date(yy,mm-1,i+1).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric"}))}</td><td><b>${fmt(A.gl[i])} g</b></td><td>${A.meals[i]}</td>${cols.map(c=>`<td>${Math.round(A.cat[c][i]||0)} g</td>`).join("")}</tr>`);
+  $("mTab").innerHTML=`<thead><tr><th>Jour</th><th>Glucides</th><th>Repas</th><th>Féculents</th><th>Légumes</th><th>Viandes…</th><th>Fruits</th><th>Laitiers</th><th>Sucrés</th></tr></thead><tbody>${rows.join("")||`<tr><td colspan="9" class="empty" style="text-align:center">Aucun repas enregistré en ${esc(la)}.</td></tr>`}</tbody>`;
+}
+
+/* ================= Idées de recettes ================= */
+const IDEAS=[
+ {n:"Gratin de pâtes au jambon",e:"🧀",por:4,ing:[["Pâtes sèches (crues)",200],["Lait demi-écrémé",300],["Farine de blé",20],["Beurre",20],["Jambon",120],["Fromage",60]],st:"Cuire les pâtes. Faire une béchamel (beurre fondu, farine, puis le lait en remuant). Mélanger avec les pâtes et le jambon en dés, couvrir de fromage râpé, 20 min au four à 200 °C.",tip:"Avec des haricots verts ou une salade."},
+ {n:"Hachis parmentier",e:"🥔",por:4,ing:[["Pommes de terre crues",600],["Lait demi-écrémé",100],["Beurre",20],["Viande ou poisson",300],["Carottes crues",150],["Fromage",40]],st:"Cuire les pommes de terre et les écraser avec le lait et le beurre. Faire revenir la viande hachée avec les carottes râpées. Viande au fond du plat, purée dessus, fromage, 20 min à 200 °C.",tip:"Les carottes râpées dans la viande passent inaperçues."},
+ {n:"Pancakes",e:"🥞",por:10,unit:"pancake",ing:[["Farine de blé",150],["Lait demi-écrémé",200],["Œuf",100],["Sucre (1 morceau ≈ 5 g)",15],["Beurre",15]],st:"Mélanger farine et sucre, ajouter les œufs, puis le lait petit à petit, puis le beurre fondu. Cuire des petites louches à la poêle.",tip:"La garniture (confiture, fruits…) se compte à part."},
+ {n:"Riz cantonais express",e:"🍚",por:4,ing:[["Riz cru",200],["Petits pois cuits",100],["Jambon",100],["Œuf",100],["Carottes crues",100]],st:"Cuire le riz. Faire une omelette fine et la couper en lanières. Faire sauter le riz avec les petits pois, les carottes en dés, le jambon et l'omelette.",tip:""},
+ {n:"Soupe lentilles corail et carottes",e:"🍲",por:4,ing:[["Lentilles sèches (crues)",150],["Carottes crues",300],["Tomate",200]],st:"Cuire 20 min les lentilles avec les carottes et les tomates dans 1 litre d'eau, puis mixer.",tip:"Les lentilles apportent des glucides : cette soupe compte."},
+ {n:"Muffins banane-avoine",e:"🧁",por:8,unit:"muffin",ing:[["Flocons d'avoine",120],["Banane",240],["Œuf",100],["Lait demi-écrémé",100]],st:"Écraser les bananes, mélanger avec les œufs, le lait et les flocons. Remplir 8 moules, 20 min à 180 °C.",tip:"Sans sucre ajouté : la banane suffit."},
+ {n:"Compote pomme-poire maison",e:"🍎",por:6,ing:[["Pomme",500],["Poire",300]],st:"Éplucher, couper, cuire 15 min à couvert avec un fond d'eau, puis écraser.",tip:"Sans sucre ajouté."},
+ {n:"Croque-monsieur",e:"🥪",por:2,ing:[["Pain de mie (1 tranche ≈ 25 g)",100],["Jambon",40],["Fromage",40],["Beurre",10]],st:"Beurrer 4 tranches de pain de mie, garnir de jambon et de fromage, 10 min au four.",tip:"Avec une soupe ou des crudités."},
+ {n:"Purée carottes-pommes de terre et poisson",e:"🐟",por:4,ing:[["Pommes de terre crues",300],["Carottes crues",300],["Lait demi-écrémé",100],["Viande ou poisson",300]],st:"Cuire les légumes et les mixer avec le lait. Cuire le poisson à la vapeur.",tip:""},
+ {n:"Couscous doux",e:"🥘",por:4,ing:[["Semoule crue",200],["Carottes crues",200],["Courgette crue",200],["Pois chiches cuits",150],["Viande ou poisson",300]],st:"Cuire la viande et les légumes 40 min dans un bouillon. Préparer la semoule avec un peu de bouillon.",tip:"Les pois chiches comptent aussi en glucides."},
+ {n:"Crêpes",e:"🥞",por:12,unit:"crêpe",ing:[["Farine de blé",250],["Lait demi-écrémé",500],["Œuf",150],["Sucre (1 morceau ≈ 5 g)",20],["Beurre",20]],st:"Farine et sucre, puis les œufs, puis le lait petit à petit, puis le beurre fondu. Laisser reposer 1 h.",tip:"La garniture se compte à part."},
+ {n:"Gâteau au yaourt",e:"🍰",por:10,unit:"part",ing:[["Yaourt nature",125],["Farine de blé",250],["Sucre (1 morceau ≈ 5 g)",100],["Œuf",150],["Beurre",50]],st:"Mélanger le yaourt, le sucre, les œufs, la farine, le beurre fondu et un sachet de levure. 35 min à 180 °C.",tip:"Pour les anniversaires : on compte la part, et on en profite !"}
+];
+function ideaCalc(it){const B=baseEff();let tot=0;const L=it.ing.map(([n,g])=>{const f=B.find(x=>x.n===n);const gl=f?f.c*g/100:0;tot+=gl;return {f,n,w:g,g:r1(gl)}});return {L,tot,per:tot/it.por}}
+function renderIdeas(){
+  $("ideas").innerHTML=IDEAS.map((it,k)=>{const c=ideaCalc(it);return `<div class="gi"><div style="display:flex;gap:12px;align-items:center"><span style="font-size:40px;line-height:1" aria-hidden="true">${it.e}</span>
+    <div><h3 style="font-size:19px">${esc(it.n)}</h3><div class="hint">≈ <b style="color:var(--main);font-size:17px">${fmt(c.per)} g</b> de glucides par ${esc(it.unit||"portion")} · ${it.por} ${esc(it.unit?it.unit+"s":"portions")}</div></div></div>
+    <details><summary>Ingrédients et préparation</summary><ul class="list l3">${c.L.map(x=>`<li><span>${esc(x.n)} <span class="hint">${x.w} g</span></span><span class="num">${fmt(x.g)} g</span><span></span></li>`).join("")}</ul>
+    <p style="margin:10px 0 4px">${esc(it.st)}</p>${it.tip?`<p class="hint">${esc(it.tip)}</p>`:""}<p class="hint">Glucides du plat entier : ${fmt(c.tot)} g.</p></details>
+    <button class="ghost wide" style="margin-top:6px" data-idea="${k}">Ajouter à mes recettes</button></div>`}).join("");
+}
+
 /* ================= Rendu & navigation ================= */
 function renderPrefs(){const p=prefs();$("title").textContent="Les glucides de "+p.name;document.title="Glucides de "+p.name;$("mKid").textContent=p.name;
   if(document.activeElement!==$("pName"))$("pName").value=p.name;if(document.activeElement!==$("pBead"))$("pBead").value=p.bead}
@@ -638,15 +792,15 @@ function renderBase(){
     <span class="nm"><b>${esc(f.n)}${mine?`<span class="tag">mon aliment</span>`:""}</b><small>${esc(info)}</small></span>
     <span class="fc"><label for="fc-${id}">g / 100 g</label><input id="fc-${id}" type="number" inputmode="decimal" min="0" max="100" step="0.1" data-f="c" value="${f.c}"></span>
     <span class="fp"><label for="fp-${id}">Portion (g)</label><input id="fp-${id}" type="number" inputmode="decimal" min="0" data-f="p" value="${f.p||""}"></span>
-    <span class="fn"><label><input type="checkbox" data-f="nc"${f.nc?" checked":""}> Ne compte pas</label></span>
+    <span class="fn"><label><input type="checkbox" data-f="nc"${f.nc?" checked":""}> Ne compte pas</label><select data-f="cat" aria-label="Catégorie" style="min-height:38px;padding:4px 6px;font-size:13px;margin-top:4px">${CATS.filter(c=>c!=="Plats maison").map(c=>`<option${c===f.cat?" selected":""}>${c}</option>`).join("")}</select></span>
     <span class="rs">${mine?`<button class="x" data-del="${id}" aria-label="Supprimer" title="Supprimer">×</button>`:f.fixed?`<button class="x" data-breset="${id}" aria-label="Remettre la valeur d'origine" title="Valeur d'origine">↺</button>`:""}</span></div>`}).join(""):`<p class="empty">Aucun aliment ne correspond.</p>`;
 }
-function renderAll(){renderBackup();renderPrefs();renderMeal();renderRecent();fillSelect();renderIng();renderRec();fillEmo();renderBase();renderJournal();renderGear();renderAlerts();if(mode==="kid")renderKid()}
+function renderAll(){renderWho();if(mode==="parent"&&tab==="suivi")renderSuivi();renderIdeas();renderBackup();renderPrefs();renderMeal();renderRecent();fillSelect();renderIng();renderRec();fillEmo();renderBase();renderJournal();renderGear();renderAlerts();if(mode==="kid")renderKid()}
 function show(){
   const parent=mode==="parent";$("tabs").hidden=!parent;
   $("mParent").setAttribute("aria-pressed",parent);$("mKid").setAttribute("aria-pressed",!parent);
-  for(const s of ["repas","materiel","journal","recettes","aliments","reglages"])$(s).hidden=!parent||tab!==s;
-  $("kid").hidden=parent;for(const b of $("tabs").children)b.setAttribute("aria-selected",b.dataset.t===tab);
+  for(const s of ["repas","materiel","journal","suivi","recettes","aliments","reglages"])$(s).hidden=!parent||tab!==s;
+  $("kid").hidden=parent;if(parent&&tab==="suivi")renderSuivi();for(const b of $("tabs").children)b.setAttribute("aria-selected",b.dataset.t===tab);
   if(!parent){renderKid();if(!round)newRound()}renderAlerts();
 }
 
@@ -662,6 +816,17 @@ $("mKid").onclick=()=>{mode="kid";show()};
 $("tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(b){tab=b.dataset.t;show()}};
 $("alerts").onclick=e=>{const b=e.target.closest("[data-goto]");if(b){tab=b.dataset.goto;show();if(tab==="reglages")$("bExp").scrollIntoView({block:"center"})}};
 $("sConn").onclick=connectScale;
+$("who").onclick=()=>{if(mode!=="parent")return;tab="reglages";show();$("accCard").scrollIntoView({block:"start"})};
+$("mA").onchange=()=>{if($("mA").value)renderSuivi()};$("mB").onchange=()=>{if($("mB").value)renderSuivi()};
+$("cChips").onclick=e=>{const b=e.target.closest("[data-cat]");if(!b)return;const c=b.dataset.cat;chipSel.has(c)?chipSel.delete(c):chipSel.add(c);renderSuivi()};
+$("ideas").onclick=e=>{const b=e.target.closest("[data-idea]");if(!b)return;const it=IDEAS[+b.dataset.idea],c=ideaCalc(it);
+  ing=c.L.filter(x=>x.f).map(x=>({n:x.n,w:x.w,g:x.g}));$("rName").value=it.n;$("rCooked").value="";renderIng();
+  $("rName").scrollIntoView({block:"center"});$("rCooked").focus({preventScroll:true});toast("Ingrédients ajoutés. Pèse le plat cuit, saisis son poids, puis « Enregistrer la recette ».")};
+$("nMeal").checked=mealNotifOn();$("nMeal").onchange=()=>{try{localStorage.setItem(LS+"-nmeal",$("nMeal").checked?"1":"0")}catch(e){}};
+$("icsAll").onclick=()=>{const G=gear().filter(g=>g.last);if(!G.length){$("icsMsg").textContent="Enregistre d'abord un changement dans « Pompe & capteur ».";return}
+  const st=d=>d.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");let t="BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Glucides//FR\r\n";
+  for(const g of G){const due=new Date(g.last+g.days*DAY);t+=`BEGIN:VEVENT\r\nUID:${uid()}@glucides\r\nDTSTAMP:${st(new Date())}\r\nDTSTART:${st(due)}\r\nDTEND:${st(new Date(+due+900000))}\r\nSUMMARY:Changer : ${g.n} (${prefs().name})\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Changer : ${g.n}\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VEVENT\r\n`}
+  download("rappels-pompe.ics",t+"END:VCALENDAR\r\n","text/calendar");$("icsMsg").textContent=G.length+" rappel(s) créés : ouvre le fichier pour les ajouter à l'agenda (alarme 1 h avant).";};
 $("sCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("sDiag").textContent);$("sCopy").textContent="Copié ✓"}catch(e){$("sCopy").textContent="Copie impossible : sélectionne le texte"}setTimeout(()=>$("sCopy").textContent="Copier les infos techniques",2000)};
 $("sTare").onclick=()=>{if(sc.raw!=null){sc.tare=sc.raw;manualW=false;scaleUI();if(cur&&$("follow").checked){$("w").value=0;calc()}}};
 $("q").oninput=search;
@@ -671,11 +836,11 @@ $("w").oninput=()=>{manualW=true;calc()};
 $("follow").onchange=()=>{manualW=false;if($("follow").checked&&sc.raw!=null){$("w").value=scaleW();calc()}};
 $("portions").onclick=e=>{const b=e.target.closest("[data-p]");if(b){manualW=true;$("w").value=b.dataset.p;calc()}};
 $("add").onclick=()=>{const w=num($("w").value);if(!cur||(!cur.nc&&!(w>0))){$("w").focus();return}
-  meal.push(cur.nc?{n:cur.n,w:w>0?w:0,g:0,nc:true}:{n:cur.n,w,g:r1(cur.c*w/100)});recent=[cur.id,...recent.filter(x=>x!==cur.id)].slice(0,12);try{localStorage.setItem(LS+"-recent",JSON.stringify(recent))}catch(e){}
+  meal.push(cur.nc?{n:cur.n,w:w>0?w:0,g:0,nc:true,cat:cur.cat}:{n:cur.n,w,g:r1(cur.c*w/100),cat:cur.cat});recent=[cur.id,...recent.filter(x=>x!==cur.id)].slice(0,12);try{localStorage.setItem(LS+"-recent",JSON.stringify(recent))}catch(e){}
   if(sc.raw!=null)sc.tare=sc.raw;cur=null;$("cur").hidden=true;scaleUI();renderMeal();renderRecent()};
 $("meal").onclick=e=>{const b=e.target.closest("[data-rm]");if(b){meal.splice(+b.dataset.rm,1);renderMeal()}};
 $("saveMeal").onclick=async()=>{if(!meal.length)return;const d=new Date();
-  const m={id:uid(),d:ymd(d),h:hm(d),at:d.getTime(),type:$("mtype").value,items:meal.map(x=>x.nc?{n:x.n,w:x.w,g:0,nc:true}:{n:x.n,w:x.w,g:x.g}),total:r1(meal.reduce((s,x)=>s+x.g,0))};
+  const m={id:uid(),d:ymd(d),h:hm(d),at:d.getTime(),type:$("mtype").value,by:myName()||undefined,items:meal.map(x=>x.nc?{n:x.n,w:x.w,g:0,nc:true,cat:x.cat}:{n:x.n,w:x.w,g:x.g,cat:x.cat}),total:r1(meal.reduce((s,x)=>s+x.g,0))};
   if(await put("repas",m)){meal=[];renderMeal();tab="journal";show()}};
 $("gear").onclick=async e=>{
   const t=e.target.closest("button");if(!t)return;const G=gear(),find=id=>G.find(g=>g.id===id);
@@ -684,7 +849,7 @@ $("gear").onclick=async e=>{
   else if(t.dataset.ics){const g=find(t.dataset.ics);if(g)ics(g)}
   else if(t.dataset.ok){const g=find(t.dataset.ok);if(!g)return;const at=new Date($("cAt").value).getTime()||Date.now();
     const ng={...g,last:at};if(g.stock!=null)ng.stock=Math.max(0,g.stock-1);
-    if(await put("materiel",ng)){await put("changes",{id:uid(),item:g.id,itemName:g.n,at,site:g.sites?chgSite:null});openChg=null;chgSite=null;notified.delete(g.id);renderAll()}}
+    if(await put("materiel",ng)){await put("changes",{id:uid(),item:g.id,itemName:g.n,at,site:g.sites?chgSite:null,by:myName()||undefined});openChg=null;chgSite=null;notified.delete(g.id);renderAll()}}
   else if(t.dataset.save){const g=find(t.dataset.save);if(!g)return;const get=f=>$("gear").querySelector(`[data-g="${CSS.escape(g.id)}"][data-f="${f}"]`).value;
     const d=num(get("days")),s=get("stock").trim(),m=num(get("min"));const ng={...g,days:d>0?d:g.days,stock:s===""?null:Math.round(num(s)||0),min:isFinite(m)?Math.round(m):g.min};
     if(await put("materiel",ng)){notified.delete(g.id);notified.delete(g.id+"-s");renderAll()}}
@@ -706,17 +871,17 @@ $("rSave").onclick=async()=>{const n=$("rName").value.trim(),ck=num($("rCooked")
 $("rList").onclick=e=>{const b=e.target.closest("[data-dr]");if(b)del("recettes",b.dataset.dr)};
 $("aSave").onclick=async()=>{const n=$("aName").value.trim(),c=num($("aC").value),p=num($("aP").value);
   const nc=$("aNc").checked;if(!n){$("aName").focus();return}if(!nc&&!(c>=0&&c<=100)){$("aC").focus();return}
-  if(await put("aliments",{id:uid(),n,c:c>=0&&c<=100?c:0,p:p>0?p:0,e:$("aE").value,nc})){$("aName").value="";$("aC").value="";$("aP").value="";$("aNc").checked=false;$("aE").selectedIndex=0;$("bQ").value="";renderBase()}};
+  if(await put("aliments",{id:uid(),n,c:c>=0&&c<=100?c:0,p:p>0?p:0,e:$("aE").value,nc,cat:$("aCat").value})){$("aName").value="";$("aC").value="";$("aP").value="";$("aNc").checked=false;$("aE").selectedIndex=0;$("bQ").value="";renderBase()}};
 $("bQ").oninput=renderBase;$("bF").onchange=renderBase;
 $("bList").addEventListener("change",async e=>{const row=e.target.closest(".bi");if(!row)return;const id=row.dataset.id,g=f=>row.querySelector(`[data-f="${f}"]`);
-  const c=num(g("c").value),pp=num(g("p").value),nc=g("nc").checked;
+  const c=num(g("c").value),pp=num(g("p").value),nc=g("nc").checked,cat=g("cat").value;
   if(row.dataset.kind==="mine"){const a=S.aliments.find(x=>x.id===id);if(!a)return;
     if(!(c>=0&&c<=100)){g("c").value=a.c;return}
-    await put("aliments",{...a,c:r1(c),p:pp>0?r1(pp):0,nc,e:g("e").value});return}
+    await put("aliments",{...a,c:r1(c),p:pp>0?r1(pp):0,nc,cat,e:g("e").value});return}
   const o=BASE.find(b=>b.id===id);if(!o)return;
   if(!(c>=0&&c<=100)){g("c").value=o.c;return}if(!(pp>0)){g("p").value=o.p;return}
-  if(c===o.c&&pp===o.p&&nc===o.nc){if(S.corrections.some(x=>x.id===id))await del("corrections",id);row.classList.remove("fixed");return}
-  await put("corrections",{id,c:r1(c),p:r1(pp),nc});row.classList.add("fixed")});
+  if(c===o.c&&pp===o.p&&nc===o.nc&&cat===o.cat){if(S.corrections.some(x=>x.id===id))await del("corrections",id);row.classList.remove("fixed");return}
+  await put("corrections",{id,c:r1(c),p:r1(pp),nc,cat});row.classList.add("fixed")});
 $("bList").addEventListener("focusout",()=>setTimeout(()=>{if(!$("bList").contains(document.activeElement))renderBase()},300));
 $("bList").onclick=e=>{const r=e.target.closest("[data-breset]"),d=e.target.closest("[data-del]");
   if(r){document.activeElement?.blur?.();del("corrections",r.dataset.breset).then(renderBase)}
@@ -744,8 +909,12 @@ function renderBackup(){
   $("bInfo").textContent=shared?"Exporte tout le carnet familial (repas, recettes, aliments, pompe, réglages, étoiles de Louise) dans un fichier. À faire avant chaque mise à jour de l'appli, et régulièrement.":"Les données sont sur ce téléphone. Exporte-les régulièrement : si l'appli est désinstallée ou les données de Chrome effacées, elles seraient perdues. Le fichier sert aussi à copier les données sur un autre téléphone.";
   $("bLast").textContent=l?"Dernière sauvegarde depuis ce téléphone : "+dateFr(l):"Aucune sauvegarde faite depuis ce téléphone.";
   const own=isOwner();$("adminCard").hidden=!own;
-  if(own){const m=famInfo.members||[];$("adminInfo").innerHTML=`<p>Membres du carnet (${m.length}) :</p><ul class="list l3">${m.map(x=>`<li><span>${esc(x.email||"?")}</span><span class="hint num">${x.at?esc(new Date(x.at).toLocaleDateString("fr-FR")):""}</span><span></span></li>`).join("")||'<li class="empty">Chargement…</li>'}</ul>
-    <p class="hint" style="margin-top:10px">Avant chaque mise à jour de l'appli : exporte toutes les données ci-dessus. La procédure de mise à jour est dans le LISEZMOI (partie « Mettre à jour »).</p>`}
+  if(own){const L=(famInfo.members||[]).slice().sort((a,b)=>(a.id===famInfo.owner?-1:b.id===famInfo.owner?1:0)||String(a.role).localeCompare(b.role));
+    $("adminInfo").innerHTML=`<p>Membres du carnet (${L.length}) :</p><div class="blist">${L.map(x=>{const adm=x.id===famInfo.owner;return `<div class="gi" style="padding:12px 14px">
+      <div class="gh"><b>${esc(fullName(x))}</b><span class="hint">${esc(x.email||"")}</span></div>
+      ${adm?`<div class="hint" style="margin-top:4px">Administrateur · depuis le ${esc(new Date(x.at||0).toLocaleDateString("fr-FR"))}</div>`:`<div class="row" style="margin-top:8px;align-items:center"><div><label>Rôle</label><select data-mrole="${esc(x.id)}">${ROLES.map(r=>`<option${r===x.role?" selected":""}>${r}</option>`).join("")}</select></div>
+        <button class="ghost" data-mdel="${esc(x.id)}" style="flex:0 0 auto">Retirer</button></div><div class="hint" style="margin-top:4px">Depuis le ${esc(new Date(x.at||0).toLocaleDateString("fr-FR"))}</div>`}</div>`}).join("")||'<p class="empty">Chargement…</p>'}</div>
+    <p class="hint" style="margin-top:12px">Avant chaque mise à jour de l'appli : exporte toutes les données ci-dessus. La procédure est dans le LISEZMOI (partie « Mettre à jour »).</p>`}
 }
 $("bExp").onclick=exportAll;
 $("bImp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text()),d=o&&o.data;if(!d)throw 0;let n=0;
@@ -771,7 +940,7 @@ if("serviceWorker" in navigator&&location.protocol==="https:"&&!location.hostnam
   let d=null;try{d=await window.claude.use("db")}catch(e){}
   if(!d)return;db=d;$("sync").textContent="Connexion au carnet familial…";
   const timer=setTimeout(()=>{$("sync").textContent="Carnet familial injoignable pour l'instant."},10000);
-  for(const col of COLS)db.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(x=>x.data()).filter(Boolean);
+  for(const col of COLS)db.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(x=>x.data()).filter(Boolean);syncOK=!snap.metadata.fromCache;
     if(!snap.metadata.fromCache){clearTimeout(timer);$("sync").textContent="Carnet partagé entre toute la famille."}renderAll()},
     ()=>{clearTimeout(timer);$("sync").textContent="Carnet familial indisponible."});
 })();
@@ -785,28 +954,40 @@ const loadScript=src=>new Promise((ok,ko)=>{const s=document.createElement("scri
 const genCode=()=>{const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789",r=new Uint32Array(6);crypto.getRandomValues(r);return Array.from(r,x=>A[x%A.length]).join("")};
 const errFr=e=>{const c=(e&&e.code)||"";return /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)?"E-mail ou mot de passe incorrect.":/email-already-in-use/.test(c)?"Un compte existe déjà avec cet e-mail : utilise « Se connecter ».":/weak-password/.test(c)?"Mot de passe trop court (6 caractères minimum).":/invalid-email/.test(c)?"Adresse e-mail invalide.":/network-request-failed|unavailable/.test(c)?"Pas de connexion internet.":/too-many-requests/.test(c)?"Trop d'essais : réessaie dans quelques minutes.":/permission-denied/.test(c)?"Accès refusé (vérifie les règles Firestore, voir le guide).":(e&&e.message)||"Erreur inconnue."};
 function famKey(uid){return LS+"-fam-"+uid}
+const ROLES=["Parent 1","Parent 2","Autre proche"];
+const meU=()=>fb&&fb.auth.currentUser;
+const me=()=>{const u=meU();return u&&famInfo&&famInfo.members?famInfo.members.find(x=>x.id===u.uid)||null:null};
+const fullName=m=>m?[m.prenom,m.nom].filter(Boolean).join(" ")||m.email||"?":"";
+const myName=()=>{const m=me();return m&&(m.prenom||m.email)||""};
 function renderAccount(){
   const el=$("acc");if(!el)return;
   if(window.claude){el.innerHTML=`<p class="hint">Dans Claude, le carnet est partagé avec les personnes à qui tu partages la page.</p>`;return}
-  if(!FB_CFG){el.innerHTML=`<p class="hint">Partage non configuré : les données restent sur ce téléphone. Pour avoir des comptes parents et partager les données entre téléphones, suis le guide FIREBASE.md.</p>`;return}
+  if(!FB_CFG){el.innerHTML=`<p class="hint">Partage non configuré : les données restent sur ce téléphone. Pour avoir des comptes et partager les données entre téléphones, suis le guide FIREBASE.md.</p>`;return}
   if(!fb){el.innerHTML=`<p class="hint">Chargement…</p>`;return}
-  const u=fb.auth.currentUser,key=(u?u.uid:"-")+"|"+fam+"|"+(famInfo?famInfo.code+"/"+famInfo.n:"");
+  const u=meU(),m=me(),key=(u?u.uid:"-")+"|"+fam+"|"+(famInfo?famInfo.code+"/"+famInfo.owner+"/"+JSON.stringify(famInfo.members||null):"");
   if(key===accKey)return;accKey=key;
-  if(!u){el.innerHTML=`<p class="hint">Chaque parent a son compte. Les repas, recettes, aliments et le suivi de la pompe sont partagés entre vos téléphones.</p>
+  if(!u){el.innerHTML=`<p class="hint">Chaque personne a son compte : l'administrateur, le parent 1, le parent 2 et, si besoin, d'autres proches. Les repas, recettes, aliments et le suivi de la pompe sont partagés.</p>
     <label for="aEm">E-mail</label><input id="aEm" type="email" autocomplete="username" inputmode="email">
     <label for="aPw" style="margin-top:10px">Mot de passe</label><input id="aPw" type="password" autocomplete="current-password">
     <div class="row" style="margin-top:12px"><button class="btn" data-a="in">Se connecter</button><button class="ghost" data-a="up">Créer un compte</button></div>
     <button class="x" style="width:auto;padding:0 6px;font-size:14px;margin-top:6px" data-a="reset">Mot de passe oublié ?</button>`;return}
   if(!fam){el.innerHTML=`<p>Connecté : <b>${esc(u.email)}</b></p>
-    <label class="follow"><input type="checkbox" id="aCopy" checked> Ajouter les données déjà sur ce téléphone</label>
-    <h3 style="font-size:18px;margin:14px 0 6px">Premier parent</h3><button class="btn wide" style="margin-top:0" data-a="create">Créer le carnet familial</button>
-    <h3 style="font-size:18px;margin:18px 0 6px">Deuxième parent</h3>
-    <div class="row"><div><label for="aCode">Code d'invitation</label><input id="aCode" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"></div><button class="btn" data-a="join" style="flex:0 0 auto">Rejoindre</button></div>
+    <div class="row"><div><label for="aPre">Prénom</label><input id="aPre" autocomplete="given-name" maxlength="40"></div><div><label for="aNom">Nom</label><input id="aNom" autocomplete="family-name" maxlength="40"></div></div>
+    <label class="follow" style="margin-top:10px"><input type="checkbox" id="aCopy" checked> Ajouter les données déjà sur cet appareil</label>
+    <h3 style="font-size:18px;margin:16px 0 4px">Créer le carnet</h3><p class="hint" style="margin:0 0 8px">Une seule personne le fait : elle devient l'administrateur (invitations, membres, sauvegardes).</p>
+    <button class="btn wide" style="margin-top:0" data-a="create">Créer le carnet (administrateur)</button>
+    <h3 style="font-size:18px;margin:20px 0 4px">Rejoindre un carnet existant</h3><p class="hint" style="margin:0 0 8px">Avec le code reçu de l'administrateur.</p>
+    <div class="row"><div><label for="aRole">Je suis</label><select id="aRole">${ROLES.map(r=>`<option>${r}</option>`).join("")}</select></div>
+      <div><label for="aCode">Code d'invitation</label><input id="aCode" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"></div></div>
+    <button class="btn wide" data-a="join">Rejoindre</button>
     <button class="ghost wide" data-a="out">Se déconnecter</button>`;return}
-  el.innerHTML=`<p>Connecté : <b>${esc(u.email)}</b></p>
-    <p>Code d'invitation à donner à l'autre parent :</p>
+  const own=isOwner(),needName=famInfo&&famInfo.members&&(!m||!m.prenom);
+  el.innerHTML=`<p>Connecté : <b>${esc(fullName(m)||u.email)}</b>${m?` · ${esc(own?"Administrateur":m.role||"")}`:""}<br><span class="hint">${esc(u.email)}</span></p>
+    ${needName?`<div class="warn" style="margin:8px 0"><b>Complète ton profil</b><div class="row" style="margin-top:8px"><div><label for="pPre">Prénom</label><input id="pPre" maxlength="40"></div><div><label for="pNom">Nom</label><input id="pNom" maxlength="40"></div></div><button class="btn wide" data-a="profile">Enregistrer</button></div>`:""}
+    ${own?`<p style="margin-top:10px">Code d'invitation à donner aux parents :</p>
     <p style="font:600 34px/1 Fredoka,sans-serif;letter-spacing:.15em;color:var(--main);margin:6px 0 4px">${esc(famInfo&&famInfo.code||"……")}</p>
-    <p class="hint">Il crée son compte dans l'appli, puis tape ce code dans « Deuxième parent ».${famInfo&&famInfo.n?" Membres : "+famInfo.n+".":""}</p>
+    <p class="hint">Chacun crée son compte dans l'appli, choisit « Parent 1 » ou « Parent 2 » et tape ce code dans « Rejoindre un carnet existant ». La liste des membres est dans la carte Administration.</p>`
+    :`<p class="hint">Pour inviter quelqu'un, demande le code à l'administrateur.</p>`}
     <button class="ghost wide" data-a="out">Se déconnecter</button>`;
 }
 function stopSync(){unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[];
@@ -815,10 +996,13 @@ function startSync(){
   stopSync();const ref=fb.fs.collection("families").doc(fam);
   db={fire:true,collection:c=>ref.collection(c)};for(const k of COLS)S[k]=[];renderAll();
   $("sync").textContent="Connexion au carnet familial…";
-  for(const col of COLS)unsubs.push(ref.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(x=>x.data()).filter(Boolean);
+  knownMeals=null;
+  for(const col of COLS)unsubs.push(ref.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(x=>x.data()).filter(Boolean);syncOK=!snap.metadata.fromCache;if(col==="repas")checkNewMeals();
     $("sync").textContent=snap.metadata.fromCache?"Carnet familial · hors connexion, synchronisé au retour du réseau":"Carnet partagé avec la famille ✓";renderAll()},
     e=>{$("sync").textContent="Accès au carnet familial refusé : "+errFr(e)}));
-  ref.get().then(d=>{famInfo={code:d.exists?d.data().code:null,owner:d.exists?d.data().owner:null};renderAccount();renderBackup();renderAlerts();return ref.collection("members").get()}).then(m=>{if(m&&famInfo){famInfo.n=m.size;famInfo.members=m.docs.map(x=>x.data());renderAccount();renderBackup()}}).catch(()=>{});
+  famInfo={code:null,owner:null,members:null};
+  ref.get().then(d=>{if(!famInfo)return;famInfo.code=d.exists?d.data().code:null;famInfo.owner=d.exists?d.data().owner:null;renderAccount();renderBackup();renderAlerts()}).catch(()=>{});
+  unsubs.push(ref.collection("members").onSnapshot(m=>{if(!famInfo)return;famInfo.members=m.docs.map(x=>({id:x.id,...x.data()}));famInfo.n=m.size;renderAccount();renderBackup();renderWho()},()=>{}));
 }
 function copyLocal(withPrefs){let o={};try{o=JSON.parse(localStorage.getItem(LS)||"{}")}catch(e){}
   for(const k of COLS)if(Array.isArray(o[k])&&(withPrefs||k!=="prefs"))for(const x of o[k])if(x&&typeof x.id==="string")put(k,x)}
@@ -831,19 +1015,30 @@ async function accAction(a){
     else if(a==="up"){if(!em()||!pw())throw{message:"Remplis l'e-mail et le mot de passe."};await fb.auth.createUserWithEmailAndPassword(em(),pw())}
     else if(a==="reset"){if(!em())throw{message:"Tape d'abord ton e-mail."};await fb.auth.sendPasswordResetEmail(em());accMsg("E-mail de réinitialisation envoyé.")}
     else if(a==="out"){await fb.auth.signOut()}
-    else if(a==="create"){const id=fb.fs.collection("families").doc().id,code=genCode(),cp=$("aCopy").checked;
+    else if(a==="profile"){const pre=($("pPre").value||"").trim(),nom=($("pNom").value||"").trim();if(!pre||!nom)throw{message:"Remplis le prénom et le nom."};
+      const cur=me()||{email:u.email,at:Date.now(),role:isOwner()?"Administrateur":"Parent 1"};const {id:_i,...rest}=cur;
+      await fb.fs.doc(`families/${fam}/members/${u.uid}`).set({...rest,prenom:pre,nom});accMsg("Profil enregistré ✓")}
+    else if(a==="create"){const id=fb.fs.collection("families").doc().id,code=genCode(),cp=$("aCopy").checked,pre=($("aPre").value||"").trim(),nom=($("aNom").value||"").trim();
+      if(!pre||!nom)throw{message:"Remplis ton prénom et ton nom."};
       await fb.fs.doc("families/"+id).set({owner:u.uid,code,created:Date.now()});
-      await fb.fs.doc(`families/${id}/members/${u.uid}`).set({email:u.email,code,at:Date.now()});
+      await fb.fs.doc(`families/${id}/members/${u.uid}`).set({email:u.email,code,at:Date.now(),prenom:pre,nom,role:"Administrateur"});
       await fb.fs.doc("invites/"+code).set({famId:id});
       await setFam(u,id);startSync();if(cp)copyLocal(true);accMsg("Carnet familial créé ✓")}
-    else if(a==="join"){const code=($("aCode").value||"").trim().toUpperCase(),cp=$("aCopy").checked;if(code.length!==6)throw{message:"Le code fait 6 caractères."};
-      const inv=await fb.fs.doc("invites/"+code).get();if(!inv.exists)throw{message:"Code inconnu : vérifie-le avec l'autre parent."};
-      const id=inv.data().famId;await fb.fs.doc(`families/${id}/members/${u.uid}`).set({email:u.email,code,at:Date.now()});
+    else if(a==="join"){const code=($("aCode").value||"").trim().toUpperCase(),cp=$("aCopy").checked,pre=($("aPre").value||"").trim(),nom=($("aNom").value||"").trim(),role=$("aRole").value;
+      if(!pre||!nom)throw{message:"Remplis ton prénom et ton nom."};if(code.length!==6)throw{message:"Le code fait 6 caractères."};
+      const inv=await fb.fs.doc("invites/"+code).get();if(!inv.exists)throw{message:"Code inconnu : vérifie-le avec l'administrateur."};
+      const id=inv.data().famId;await fb.fs.doc(`families/${id}/members/${u.uid}`).set({email:u.email,code,at:Date.now(),prenom:pre,nom,role:ROLES.includes(role)?role:"Autre proche"});
       await setFam(u,id);startSync();if(cp)copyLocal(false);accMsg("Carnet familial rejoint ✓")}
   }catch(e){accMsg(errFr(e))}
   accBusy=false;renderAccount();
 }
 $("acc").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&fb)accAction(b.dataset.a)});
+$("adminInfo").addEventListener("change",async e=>{const s=e.target.closest("[data-mrole]");if(!s||!isOwner())return;const x=(famInfo.members||[]).find(m=>m.id===s.dataset.mrole);if(!x)return;
+  const {id:_i,...rest}=x;try{await fb.fs.doc(`families/${fam}/members/${x.id}`).set({...rest,role:s.value})}catch(err){alertMsg(errFr(err))}});
+$("adminInfo").addEventListener("click",async e=>{const b=e.target.closest("[data-mdel]");if(!b||!isOwner())return;
+  if(!b.dataset.sure){b.dataset.sure="1";b.textContent="Confirmer ?";b.style.color="var(--bad)";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="Retirer";b.style.color=""}},3000);return}
+  try{await fb.fs.doc(`families/${fam}/members/${b.dataset.mdel}`).delete()}catch(err){alertMsg(errFr(err))}});
+function alertMsg(t){$("bMsg").textContent=t}
 (async()=>{
   renderAccount();if(!FB_CFG||window.claude)return;
   try{for(const m of ["app","auth","firestore"])await loadScript(`https://www.gstatic.com/firebasejs/${FBV}/firebase-${m}-compat.js`)}
