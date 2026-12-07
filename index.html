@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f5c6b">
-<title>Glucides de Louise</title>
+<title>Gluci'Louise</title>
 <link rel="manifest" href="manifest.webmanifest">
 <script src="firebase-config.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -64,7 +64,7 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
 </style>
 <header>
   <div class="top">
-    <div class="brand"><img src="icon.svg" alt="" width="44" height="44"><h1 id="title">Les glucides de Louise</h1></div>
+    <div class="brand"><img src="icon.svg" alt="" width="44" height="44"><h1 id="title">Gluci'Louise</h1></div>
     <div class="hdr-r"><button class="who" id="who" aria-label="Compte"><span id="whoI">?</span><i id="whoDot"></i></button>
     <div class="mode" role="group" aria-label="Mode">
       <button id="mParent" aria-pressed="true">Parents</button>
@@ -477,7 +477,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.5.0";
+const APP_VERSION="1.6.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -646,7 +646,7 @@ const notified=new Set();
 function renderAlerts(){
   const A=alerts();
   $("alerts").innerHTML=mode==="parent"?A.map(a=>`<div class="alert"><span>${esc(a.t)}</span><button data-goto="${a.go||"materiel"}">Voir</button></div>`).join(""):"";
-  for(const a of A)if(a.k!=="backup"&&!notified.has(a.k)&&typeof Notification!=="undefined"&&Notification.permission==="granted"){notified.add(a.k);sysNotify("Glucides de "+prefs().name,a.t,a.k)}
+  for(const a of A)if(a.k!=="backup"&&!notified.has(a.k)&&typeof Notification!=="undefined"&&Notification.permission==="granted"){notified.add(a.k);sysNotify("Gluci'"+prefs().name,a.t,a.k)}
 }
 function ics(g){
   const due=new Date(g.last+g.days*DAY),st=d=>d.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
@@ -820,7 +820,7 @@ function renderIdeas(){
 }
 
 /* ================= Rendu & navigation ================= */
-function renderPrefs(){const p=prefs();$("title").textContent="Les glucides de "+p.name;document.title="Glucides de "+p.name;$("mKid").textContent=p.name;
+function renderPrefs(){const p=prefs();$("title").textContent="Gluci'"+p.name;document.title="Gluci'"+p.name;$("mKid").textContent=p.name;
   if(document.activeElement!==$("pName"))$("pName").value=p.name;if(document.activeElement!==$("pBead"))$("pBead").value=p.bead}
 function renderBase(){
   if($("bList").contains(document.activeElement))return;
