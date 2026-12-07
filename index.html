@@ -119,6 +119,7 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
   <nav id="tabs" role="tablist">
     <button role="tab" data-t="repas" aria-selected="true">Repas</button>
     <button role="tab" data-t="materiel" aria-selected="false">Pompe &amp; capteur</button>
+    <button role="tab" data-t="rdv" aria-selected="false">Rendez-vous</button>
     <button role="tab" data-t="journal" aria-selected="false">Journal</button>
     <button role="tab" data-t="suivi" aria-selected="false">Suivi</button>
     <button role="tab" data-t="recettes" aria-selected="false">Recettes</button>
@@ -233,6 +234,13 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
 .sites button.sug{border-color:var(--ok)}
 </style>
 <section id="materiel" hidden>
+  <div class="card">
+    <h2>Fréquences de remplacement</h2>
+    <p class="hint">À régler selon la pompe de Louise et les consignes de l'équipe. En jours : 3 = tous les 3 jours, 2,5 = toutes les 60 heures.</p>
+    <div id="freq"></div>
+    <button class="btn wide" id="freqSave">Enregistrer les fréquences</button>
+    <p class="hint" id="freqMsg" aria-live="polite"></p>
+  </div>
   <div class="gear" id="gear"></div>
   <div class="card" style="margin-top:16px">
     <h2>Ajouter un élément à suivre</h2>
@@ -265,6 +273,31 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
 .jr .acts{display:flex}
 @media print{header,nav,.alerts,#jTools,.jr button,section:not(#journal){display:none!important}body{background:#fff;color:#000}}
 </style>
+<section id="rdv" hidden>
+  <div class="card">
+    <h2>Nouveau rendez-vous</h2>
+    <div class="row" style="margin-top:8px">
+      <div><label for="rvT">Type</label><select id="rvT"><option>Diabétologue</option><option>Infirmière / éducation</option><option>Diététicienne</option><option>Pédiatre / médecin traitant</option><option>Prise de sang (HbA1c)</option><option>Ophtalmologiste</option><option>Dentiste</option><option>Livraison du matériel</option><option>Autre</option></select></div>
+      <div><label for="rvD">Date et heure</label><input id="rvD" type="datetime-local"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div><label for="rvL">Lieu</label><input id="rvL" maxlength="80" placeholder="ex. Hôpital, service pédiatrie"></div>
+      <div><label for="rvR">Rappel</label><select id="rvR"><option value="P1D,PT1H">La veille + 1 h avant</option><option value="P1D">La veille</option><option value="PT2H">2 h avant</option><option value="PT1H">1 h avant</option><option value="PT30M">30 min avant</option><option value="P2D,P1D">2 jours avant + la veille</option></select></div>
+    </div>
+    <label for="rvN" style="margin-top:10px">Notes (à apporter, questions…)</label><input id="rvN" maxlength="200" placeholder="ex. apporter le carnet, relevés du capteur">
+    <button class="btn wide" id="rvAdd">Enregistrer le rendez-vous</button>
+    <p class="hint" id="rvMsg" aria-live="polite"></p>
+  </div>
+  <h2 style="margin:8px 0">À venir</h2>
+  <div class="blist" id="rvNext"></div>
+  <details style="margin-top:14px"><summary>Rendez-vous passés</summary><div class="blist" id="rvPast"></div></details>
+  <div class="card" style="margin-top:18px">
+    <h2>Tester l'agenda</h2>
+    <p class="hint">Crée un rendez-vous d'essai dans 15 minutes, avec une alarme 5 minutes avant. Ouvre le fichier téléchargé : le téléphone propose de l'ajouter à l'agenda. Tu pourras le supprimer ensuite.</p>
+    <button class="ghost wide" id="rvTest">Créer un rappel d'essai</button>
+  </div>
+</section>
+
 <section id="journal" hidden>
   <div class="row" id="jTools" style="margin-bottom:14px">
     <button class="ghost" id="jCsv">Exporter (tableur)</button>
@@ -500,9 +533,9 @@ const GEAR_DEFAULT=[
  {id:"g-res",n:"Réservoir / cartouche",days:3,last:null,stock:null,min:3,sites:false},
  {id:"g-cgm",n:"Capteur de glucose",days:10,last:null,stock:null,min:1,sites:true}];
 const SITES=["Ventre gauche","Ventre droit","Bras gauche","Bras droit","Fesse gauche","Fesse droite","Cuisse gauche","Cuisse droite"];
-const COLS=["aliments","recettes","repas","materiel","changes","prefs","corrections"];
+const COLS=["aliments","recettes","repas","materiel","changes","prefs","corrections","rdv"];
 
-const S={aliments:[],recettes:[],repas:[],materiel:[],changes:[],prefs:[],corrections:[]};
+const S={aliments:[],recettes:[],repas:[],materiel:[],changes:[],prefs:[],corrections:[],rdv:[]};
 const baseEff=()=>BASE.map(f=>{const o=S.corrections.find(x=>x.id===f.id);return o?{...f,c:+o.c>=0?+o.c:f.c,p:+o.p>0?+o.p:f.p,nc:o.nc!=null?!!o.nc:f.nc,cat:CATS.includes(o.cat)?o.cat:f.cat,fixed:true}:f});
 const mineEff=()=>S.aliments.map(a=>({id:a.id,n:String(a.n),c:+a.c||0,p:+a.p||0,e:EMOJIS.includes(a.e)?a.e:"🍽️",l:String(a.n).toLowerCase(),nc:!!a.nc,cat:CATS.includes(a.cat)?a.cat:"Autres",src:"mine"}));
 let db=null,meal=[],cur=null,ing=[],tts=null,mode="parent",tab="repas",days=14,openChg=null,chgSite=null,game=1,round=null,manualW=false;
@@ -521,7 +554,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.6.1";
+const APP_VERSION="1.7.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -681,6 +714,7 @@ const isOwner=()=>!!(fb&&fb.auth.currentUser&&famInfo&&famInfo.owner===fb.auth.c
 function backupDue(){if(window.claude)return false;if(db&&db.fire&&!isOwner())return false;if(!S.repas.length&&!S.recettes.length&&!S.aliments.length)return false;return Date.now()-lastBackup()>7*DAY}
 function alerts(){
   const now=Date.now(),out=[];
+  for(const r of S.rdv){const left=r.at-now;if(left>0&&left<DAY)out.push({k:"rdv-"+r.id,go:"rdv",t:`Rendez-vous ${String(r.type).toLowerCase()} : ${new Date(r.at).toLocaleDateString("fr-FR")===new Date().toLocaleDateString("fr-FR")?"aujourd'hui":"demain"} à ${hm(new Date(r.at))}`})}
   if(backupDue()){const l=lastBackup();out.push({k:"backup",go:"reglages",t:l?`Sauvegarde : la dernière date de ${Math.floor((now-l)/DAY)} jours`:"Sauvegarde : aucune pour l'instant, pense à exporter les données"})}
   for(const g of gear()){if(g.last){const left=g.last+g.days*DAY-now;if(left<12*3600000)out.push({k:g.id,t:left<0?`${g.n} : en retard de ${dur(left)}`:`${g.n} : à changer dans ${dur(left)}`})}
     if(g.stock!=null&&g.min!=null&&g.stock<=g.min)out.push({k:g.id+"-s",t:`${g.n} : plus que ${g.stock} en stock`})}
@@ -759,6 +793,34 @@ function renderKid(){
   $("g1").setAttribute("aria-pressed",game===1);$("g2").setAttribute("aria-pressed",game===2);
   const m=S.repas.slice().sort((a,b)=>(b.at||0)-(a.at||0))[0];
   $("lastMeal").hidden=!m;if(m){const k=nb(+m.total||0);$("lastMeal").innerHTML=`<div class="hint">Ton dernier repas (${esc(String(m.type).toLowerCase())})</div><div class="beads" style="max-width:none;margin:8px 0">${beads(k)}</div><b>${k} bille${k>1?"s":""}</b>`}
+}
+
+/* ================= Agenda (fichiers .ics) ================= */
+const icsEsc=s=>String(s||"").replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
+const icsT=d=>d.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+function icsEvent(e){let t=`BEGIN:VEVENT\r\nUID:${uid()}@glucilouise\r\nDTSTAMP:${icsT(new Date())}\r\nDTSTART:${icsT(e.start)}\r\nDTEND:${icsT(new Date(+e.start+(e.min||30)*60000))}\r\nSUMMARY:${icsEsc(e.title)}\r\n`;
+  if(e.loc)t+=`LOCATION:${icsEsc(e.loc)}\r\n`;if(e.desc)t+=`DESCRIPTION:${icsEsc(e.desc)}\r\n`;
+  for(const a of e.alarms||[])t+=`BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${icsEsc(e.title)}\r\nTRIGGER:-${a}\r\nEND:VALARM\r\n`;
+  return t+"END:VEVENT\r\n"}
+const icsFile=evs=>"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Gluci'Louise//FR\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\n"+evs.join("")+"END:VCALENDAR\r\n";
+const ALARM_FR={"P2D":"2 jours avant","P1D":"la veille","PT2H":"2 h avant","PT1H":"1 h avant","PT30M":"30 min avant","PT5M":"5 min avant"};
+function rdvEvent(r){return icsEvent({title:`${r.type} — ${prefs().name}`,start:new Date(r.at),min:45,loc:r.lieu,desc:r.notes,alarms:String(r.rappel||"P1D,PT1H").split(",")})}
+
+/* ================= Rendez-vous ================= */
+function renderRdv(){
+  if(!$("rvD").value){const d=new Date(Date.now()+7*DAY);d.setHours(10,0,0,0);$("rvD").value=localInput(d)}
+  const now=Date.now(),L=S.rdv.slice().sort((a,b)=>a.at-b.at),nx=L.filter(r=>r.at>=now-3600000),ps=L.filter(r=>r.at<now-3600000).reverse();
+  const card=r=>{const left=r.at-now;return `<div class="gi" style="padding:14px 16px"><div class="gh"><h3 style="font-size:19px">${esc(r.type)}</h3><span class="hint">${esc(dateFr(r.at))}</span></div>
+    ${left>0?`<div class="cd" style="font-size:22px">Dans ${dur(left)}</div>`:""}
+    <div class="hint">${r.lieu?esc(r.lieu)+" · ":""}Rappel : ${esc(String(r.rappel||"").split(",").map(a=>ALARM_FR[a]||a).join(" + "))}${r.by?" · ajouté par "+esc(r.by):""}</div>
+    ${r.notes?`<p style="margin:6px 0 0">${esc(r.notes)}</p>`:""}
+    <div class="row" style="margin-top:10px;align-items:stretch">${left>0?`<button class="btn" data-rvics="${esc(r.id)}">Ajouter à l'agenda</button>`:""}<button class="ghost" data-rvdel="${esc(r.id)}">Supprimer</button></div></div>`};
+  $("rvNext").innerHTML=nx.length?nx.map(card).join(""):`<p class="empty">Aucun rendez-vous prévu.</p>`;
+  $("rvPast").innerHTML=ps.length?ps.map(card).join(""):`<p class="empty">Aucun rendez-vous passé.</p>`;
+}
+function renderFreq(){
+  if($("freq").contains(document.activeElement))return;
+  $("freq").innerHTML=gear().map(g=>`<div class="row" style="margin:8px 0;align-items:center"><span style="flex:2 1 160px;font-weight:700">${esc(g.n)}</span><div style="flex:1 1 120px"><input type="number" inputmode="decimal" min="0.5" step="0.5" data-fq="${esc(g.id)}" value="${g.days}" aria-label="Fréquence de ${esc(g.n)} en jours"></div><span class="hint" style="flex:0 0 auto">jours</span></div>`).join("");
 }
 
 /* ================= Indicateur de compte ================= */
@@ -880,11 +942,11 @@ function renderBase(){
     <span class="fn"><label><input type="checkbox" data-f="nc"${f.nc?" checked":""}> Ne compte pas</label><select data-f="cat" aria-label="Catégorie" style="min-height:38px;padding:4px 6px;font-size:13px;margin-top:4px">${CATS.filter(c=>c!=="Plats maison").map(c=>`<option${c===f.cat?" selected":""}>${c}</option>`).join("")}</select></span>
     <span class="rs">${mine?`<button class="x" data-del="${id}" aria-label="Supprimer" title="Supprimer">×</button>`:f.fixed?`<button class="x" data-breset="${id}" aria-label="Remettre la valeur d'origine" title="Valeur d'origine">↺</button>`:""}</span></div>`}).join(""):`<p class="empty">Aucun aliment ne correspond.</p>`;
 }
-function renderAll(){renderWho();if(mode==="parent"&&tab==="suivi")renderSuivi();renderIdeas();renderBackup();renderPrefs();renderMeal();renderRecent();fillSelect();renderIng();renderRec();fillEmo();renderBase();renderJournal();renderGear();renderAlerts();if(mode==="kid")renderKid()}
+function renderAll(){renderWho();renderRdv();renderFreq();if(mode==="parent"&&tab==="suivi")renderSuivi();renderIdeas();renderBackup();renderPrefs();renderMeal();renderRecent();fillSelect();renderIng();renderRec();fillEmo();renderBase();renderJournal();renderGear();renderAlerts();if(mode==="kid")renderKid()}
 function show(){
   const parent=mode==="parent";$("tabs").hidden=!parent;
   $("mParent").setAttribute("aria-pressed",parent);$("mKid").setAttribute("aria-pressed",!parent);
-  for(const s of ["repas","materiel","journal","suivi","recettes","aliments","reglages"])$(s).hidden=!parent||tab!==s;
+  for(const s of ["repas","materiel","rdv","journal","suivi","recettes","aliments","reglages"])$(s).hidden=!parent||tab!==s;
   $("kid").hidden=parent;if(parent&&tab==="suivi")renderSuivi();for(const b of $("tabs").children)b.setAttribute("aria-selected",b.dataset.t===tab);
   if(!parent){renderKid();if(!round)newRound()}renderAlerts();
 }
@@ -908,6 +970,17 @@ $("ideas").onclick=e=>{const b=e.target.closest("[data-idea]");if(!b)return;cons
   ing=c.L.filter(x=>x.f).map(x=>({n:x.n,w:x.w,g:x.g}));$("rName").value=it.n;$("rCooked").value="";renderIng();
   $("rName").scrollIntoView({block:"center"});$("rCooked").focus({preventScroll:true});toast("Ingrédients ajoutés. Pèse le plat cuit, saisis son poids, puis « Enregistrer la recette ».")};
 $("nMeal").checked=mealNotifOn();$("nMeal").onchange=()=>{try{localStorage.setItem(LS+"-nmeal",$("nMeal").checked?"1":"0")}catch(e){}};
+$("freqSave").onclick=async()=>{let n=0,bad=0;for(const i of $("freq").querySelectorAll("[data-fq]")){const g=gear().find(x=>x.id===i.dataset.fq),d=num(i.value);if(!g)continue;
+    if(!(d>=0.5&&d<=90)){bad++;continue}if(d!==g.days){await put("materiel",{...g,days:d});notified.delete(g.id);n++}}
+  $("freqMsg").textContent=bad?"Une valeur n'est pas valable (entre 0,5 et 90 jours).":n?n+" fréquence(s) enregistrée(s) ✓ — pense à remettre les rappels dans l'agenda.":"Rien n'a changé.";document.activeElement?.blur?.();renderFreq();renderGear()};
+$("rvAdd").onclick=async()=>{const at=new Date($("rvD").value).getTime();if(!at){$("rvD").focus();return}
+  if(at<Date.now()-3600000){$("rvMsg").textContent="Cette date est déjà passée.";return}
+  const r={id:uid(),type:$("rvT").value,at,lieu:$("rvL").value.trim(),notes:$("rvN").value.trim(),rappel:$("rvR").value,by:myName()||undefined};
+  if(await put("rdv",r)){$("rvL").value="";$("rvN").value="";$("rvMsg").textContent="Rendez-vous enregistré ✓ Touche « Ajouter à l'agenda » pour recevoir le rappel sur le téléphone.";renderRdv()}};
+$("rdv").addEventListener("click",e=>{const a=e.target.closest("[data-rvics]"),d=e.target.closest("[data-rvdel]");
+  if(a){const r=S.rdv.find(x=>x.id===a.dataset.rvics);if(r)download("rdv-"+r.type.split(" ")[0].toLowerCase()+"-"+ymd(new Date(r.at))+".ics",icsFile([rdvEvent(r)]),"text/calendar")}
+  if(d){if(!d.dataset.sure){d.dataset.sure="1";d.textContent="Confirmer ?";setTimeout(()=>{if(d.isConnected){delete d.dataset.sure;d.textContent="Supprimer"}},3000);return}del("rdv",d.dataset.rvdel).then(renderRdv)}});
+$("rvTest").onclick=()=>{const s=new Date(Date.now()+15*60000);download("test-agenda-glucilouise.ics",icsFile([icsEvent({title:"Test Gluci'Louise — tu peux supprimer",start:s,min:15,desc:"Rendez-vous d'essai créé par Gluci'Louise.",alarms:["PT5M"]})]),"text/calendar");toast("Rappel d'essai à "+hm(s)+", alarme à "+hm(new Date(+s-300000))+". Ouvre le fichier téléchargé pour l'ajouter à l'agenda.")};
 $("icsAll").onclick=()=>{const G=gear().filter(g=>g.last);if(!G.length){$("icsMsg").textContent="Enregistre d'abord un changement dans « Pompe & capteur ».";return}
   const st=d=>d.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");let t="BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Glucides//FR\r\n";
   for(const g of G){const due=new Date(g.last+g.days*DAY);t+=`BEGIN:VEVENT\r\nUID:${uid()}@glucides\r\nDTSTAMP:${st(new Date())}\r\nDTSTART:${st(due)}\r\nDTEND:${st(new Date(+due+900000))}\r\nSUMMARY:Changer : ${g.n} (${prefs().name})\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Changer : ${g.n}\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VEVENT\r\n`}
