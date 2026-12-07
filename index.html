@@ -36,6 +36,50 @@ nav[hidden]{display:none!important}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+<style>
+#splash{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0f5c6b;animation:spOut .45s ease-in 2.75s forwards}
+#splash .sp{display:grid;justify-items:center;gap:18px}
+#splash svg{width:min(46vw,210px);height:auto;overflow:visible}
+#splash .apple{transform-origin:256px 330px;animation:spPop .6s cubic-bezier(.2,1.6,.4,1) both}
+#splash .stem{stroke-dasharray:140;stroke-dashoffset:140;animation:spDraw .35s ease-out .45s forwards}
+#splash .leaf{transform-origin:290px 122px;transform:scale(0) rotate(-30deg);animation:spLeaf .5s cubic-bezier(.2,1.5,.4,1) .7s forwards}
+#splash .bead{transform:translateY(-420px);animation:spDrop .75s cubic-bezier(.35,0,.6,1) .85s forwards}
+#splash .shine{opacity:0;animation:spFade .3s ease-out 1.55s forwards}
+#splash .nm{font:600 clamp(30px,8vw,44px)/1 Fredoka,Nunito,system-ui,sans-serif;color:#fff;opacity:0;transform:translateY(10px);animation:spUp .5s ease-out 2.05s forwards}
+#splash .bite{transform-origin:500px 268px;transform:scale(0);animation:spBite .14s ease-out 1.75s forwards}
+#splash .eat{transform-origin:256px 330px;animation:spShake .35s ease-in-out 1.75s}
+#splash .cr{opacity:0;animation:spCrumb .6s ease-out 1.78s forwards}
+#splash .cr:nth-child(2){--dx:70px;--dy:-60px}#splash .cr:nth-child(3){--dx:95px;--dy:10px}#splash .cr:nth-child(4){--dx:60px;--dy:70px}#splash .cr:nth-child(5){--dx:110px;--dy:-20px}
+@keyframes spBite{to{transform:scale(1)}}
+@keyframes spShake{0%,100%{transform:rotate(0)}20%{transform:rotate(-5deg)}45%{transform:rotate(4deg)}70%{transform:rotate(-2deg)}}
+@keyframes spCrumb{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx,80px),var(--dy,-40px)) scale(.4)}}
+@keyframes spPop{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes spDraw{to{stroke-dashoffset:0}}
+@keyframes spLeaf{to{transform:scale(1) rotate(0)}}
+@keyframes spDrop{0%{transform:translateY(-420px)}60%{transform:translateY(0)}75%{transform:translateY(-38px)}88%{transform:translateY(0)}94%{transform:translateY(-9px)}100%{transform:translateY(0)}}
+@keyframes spFade{to{opacity:1}}
+@keyframes spUp{to{opacity:1;transform:none}}
+@keyframes spOut{to{opacity:0;visibility:hidden}}
+#splash.skip{display:none}
+@media (prefers-reduced-motion:reduce){#splash{display:none}}
+</style>
+<div class="sp">
+<svg viewBox="0 0 512 512">
+<defs><mask id="spBiteM" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/>
+<g class="bite" fill="#000"><circle cx="458" cy="208" r="52"/><circle cx="440" cy="268" r="56"/><circle cx="458" cy="330" r="52"/></g></mask></defs>
+<g class="eat"><g class="apple"><path mask="url(#spBiteM)" d="M256 176c-66-48-174-30-180 90c-6 108 78 186 132 186c24 0 36-15 48-15s24 15 48 15c54 0 138-78 132-186c-6-120-114-138-180-90z" fill="#ff5a4e"/></g></g>
+<g fill="#fff3d6"><circle class="cr" cx="395" cy="250" r="13"/><circle class="cr" cx="400" cy="225" r="10"/><circle class="cr" cx="405" cy="290" r="11"/><circle class="cr" cx="395" cy="315" r="9"/><circle class="cr" cx="402" cy="262" r="8"/></g>
+<path class="stem" d="M256 176c0-48 12-78 36-102" fill="none" stroke="#6b3d1e" stroke-width="18" stroke-linecap="round"/>
+<path class="leaf" d="M286 122c36-54 108-54 132-36c-24 54-96 78-132 36z" fill="#3fae5a"/>
+<g class="bead"><circle cx="256" cy="302" r="66" fill="#ffd23f" stroke="#e0a800" stroke-width="9"/><circle class="shine" cx="235" cy="281" r="15" fill="#fff6c2"/></g>
+</svg>
+<div class="nm" id="spName">Gluci'Louise</div>
+</div>
+</div>
+<script>{const s=document.getElementById("splash");let seen=false;try{seen=sessionStorage.getItem("glu-splash")==="1";sessionStorage.setItem("glu-splash","1")}catch(e){}
+try{const p=JSON.parse(localStorage.getItem("glucides-louise-v2")||"{}").prefs||[],m=p.find(x=>x&&x.id==="main");if(m&&m.name)document.getElementById("spName").textContent="Gluci'"+m.name}catch(e){}
+if(seen)s.classList.add("skip");s.addEventListener("click",()=>s.classList.add("skip"));setTimeout(()=>s.remove(),3300)}</script>
 
 <style>
 header{background:var(--main);color:var(--onmain);padding:16px max(4vw,16px) 0}
@@ -477,7 +521,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.6.0";
+const APP_VERSION="1.6.1";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
