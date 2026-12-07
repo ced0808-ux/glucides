@@ -108,6 +108,11 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
 .sel{font-family:Fredoka,sans-serif;font-size:22px}
 .empty{padding:14px;color:var(--mut);text-align:center}
 .warn{background:var(--peach);color:var(--peachInk);border-radius:14px;padding:12px 14px;font-size:14px}
+.seg{display:flex;gap:4px;background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:4px;margin-bottom:12px;flex-wrap:wrap}
+.seg button{flex:1 1 auto;background:none;min-height:40px;padding:6px 10px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--main);color:var(--onmain)}
+.adj{margin-top:14px;padding:14px;border-radius:14px;background:var(--bg);border:2px dashed var(--line)}
+.follow[hidden]{display:none}
 .follow{display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px;margin-top:8px}.follow input{width:22px;min-height:22px}
 @media(max-width:600px){.big{grid-template-columns:1fr}.res{text-align:left}}
 </style>
@@ -118,7 +123,10 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
     <span class="acts"><button class="ghost" id="sTare" hidden>Tare</button><button class="ghost" id="sConn">Connecter la balance</button></span>
   </div>
   <div class="card">
-    <label for="q">Aliment</label>
+    <div class="seg" role="group" aria-label="Que veux-tu ajouter ?">
+      <button data-src="all" aria-pressed="true">Tout</button><button data-src="food" aria-pressed="false">Aliment</button><button data-src="rec" aria-pressed="false">Recette enregistrée</button>
+    </div>
+    <label for="q" id="qLab">Aliment ou recette</label>
     <input id="q" type="search" placeholder="Tape « pâtes », « pomme », une recette…" autocomplete="off">
     <ul class="list" id="qres" hidden></ul>
     <div class="chips" id="recent"></div>
@@ -127,12 +135,28 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
         <div>
           <div class="sel" id="curName"></div>
           <div class="hint" id="curInfo"></div>
+          <button class="ghost" id="adjBtn" hidden style="margin-top:10px">Ajuster la recette pour ce repas</button>
           <label for="w" style="margin-top:12px">Poids dans l'assiette (g)</label>
           <input id="w" type="number" inputmode="decimal" min="0" placeholder="ex. 150">
           <label class="follow" id="followL" hidden><input type="checkbox" id="follow" checked> Suivre la balance</label>
           <div class="chips" id="portions"></div>
         </div>
         <div class="res" aria-live="polite"><b id="curG">0</b><span>g de glucides</span></div>
+      </div>
+      <div id="adj" class="adj" hidden>
+        <h3 style="font-size:18px">Ajuster pour ce repas</h3>
+        <p class="hint" style="margin:2px 0 8px">Modifie les quantités ou les ingrédients de ce jour, puis pèse le plat cuit. La recette enregistrée ne change pas.</p>
+        <ul class="list l3" id="adjIng"></ul>
+        <div class="row" style="margin-top:10px">
+          <div style="flex:2 1 200px"><label for="adjFood">Ajouter un ingrédient</label><select id="adjFood"></select></div>
+          <div><label for="adjW">Poids (g)</label><input id="adjW" type="number" inputmode="decimal" min="0"></div>
+          <button class="ghost" id="adjAdd" style="flex:0 0 auto">Ajouter</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div><label for="adjCooked">Poids du plat cuit (g)</label><input id="adjCooked" type="number" inputmode="decimal" min="0"></div>
+          <div class="res" style="text-align:left"><b id="adjPer" style="font-size:36px">–</b><span>g / 100 g</span></div>
+        </div>
+        <div class="row" style="margin-top:10px"><button class="ghost" id="adjCancel">Revenir à la recette</button><button class="btn" id="adjOk">Utiliser pour ce repas</button></div>
       </div>
       <button class="btn wide" id="add">Ajouter au repas</button>
     </div>
@@ -453,7 +477,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.3.1";
+const APP_VERSION="1.4.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -543,22 +567,37 @@ function foods(){
   return [...mine,...rec,...baseEff()];
 }
 const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+let srcF="all";
 function search(){
   const q=norm($("q").value.trim()),ul=$("qres");
-  if(!q){ul.hidden=true;return}
+  const pool=foods().filter(f=>srcF==="all"||(srcF==="rec"?f.src==="rec":f.src!=="rec"));
+  if(!q){if(srcF!=="rec"){ul.hidden=true;return}
+    ul.hidden=false;ul.innerHTML=pool.length?pool.sort((a,b)=>a.n.localeCompare(b.n)).map(f=>`<li><button class="pick" data-id="${esc(f.id)}"><span>${esc(f.n)}</span><small>${fmt(f.c)} g / 100 g</small></button></li>`).join(""):`<li class="empty">Pas encore de recette : crée-la dans l'onglet Recettes.</li>`;return}
   const rank=f=>{const n=norm(f.n);return (n===q?0:n.startsWith(q)?1:n.split(/[\s,(']+/).some(w=>w.startsWith(q))?2:3)*10+(f.src==="base"?1:0)};
-  const hits=foods().filter(f=>norm(f.n).includes(q)).map(f=>[rank(f),f.n.length,f]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[2]).slice(0,8);
+  const hits=pool.filter(f=>norm(f.n).includes(q)).map(f=>[rank(f),f.n.length,f]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[2]).slice(0,8);
   ul.hidden=false;
   ul.innerHTML=hits.length?hits.map(f=>`<li><button class="pick" data-id="${esc(f.id)}"><span>${esc(f.n)}${f.src==="rec"?" · recette":f.src==="mine"?" · mon aliment":""}</span><small>${f.nc?"ne compte pas":fmt(f.c)+" g / 100 g"}</small></button></li>`).join(""):`<li class="empty">Rien trouvé. Ajoute-le dans « Aliments ».</li>`;
 }
 function renderRecent(){const F=foods();$("recent").innerHTML=recent.map(id=>F.find(f=>f.id===id)).filter(Boolean).slice(0,6).map(f=>`<button class="ghost" data-id="${esc(f.id)}">${esc(f.n)}</button>`).join("")}
 function choose(id){
-  cur=foods().find(f=>f.id===id);if(!cur)return;manualW=false;
+  cur=foods().find(f=>f.id===id);if(!cur)return;manualW=false;adj=null;$("adj").hidden=true;$("adjBtn").hidden=cur.src!=="rec";$("adjBtn").textContent="Ajuster la recette pour ce repas";
   $("cur").hidden=false;$("qres").hidden=true;$("q").value="";
   $("curName").textContent=cur.n;$("curInfo").textContent=cur.nc?"Ne compte pas : noté dans le repas, 0 g de glucides. Le poids est facultatif.":fmt(cur.c)+" g de glucides pour 100 g";$("add").textContent=cur.nc?"Ajouter au repas (ne compte pas)":"Ajouter au repas";
   const ps=[...new Set([cur.p,50,100,150].filter(x=>x>0))].slice(0,4);
   $("portions").innerHTML=ps.map(p=>`<button class="ghost" data-p="${p}">${p} g${p===cur.p?" · habituel":""}</button>`).join("");
   $("w").value=sc.raw!=null&&$("follow").checked?scaleW():(cur.p||"");calc();
+}
+let adj=null;
+function openAdj(){
+  const r=S.recettes.find(x=>x.id===cur.id);if(!r)return;
+  adj={rid:r.id,name:r.n,items:(r.items||[]).map(i=>({n:i.n,w:+i.w||0,c:+i.w>0?(+i.g||0)/(+i.w)*100:0})),cooked:+r.cooked||0};
+  $("adjFood").innerHTML=foods().filter(f=>f.src!=="rec").map(f=>`<option value="${esc(f.id)}">${esc(f.n)} (${fmt(f.c)} g/100 g)</option>`).join("");
+  $("adjCooked").value=adj.cooked||"";$("adj").hidden=false;$("adjBtn").hidden=true;renderAdj();
+}
+function adjTotals(){const tot=adj.items.reduce((s,i)=>s+i.c*i.w/100,0),ck=num($("adjCooked").value);return {tot,per:ck>0?tot/ck*100:NaN}}
+function renderAdj(){
+  $("adjIng").innerHTML=adj.items.length?adj.items.map((i,k)=>`<li><span>${esc(i.n)}<br><span class="hint">${fmt(i.c*i.w/100)} g de glucides</span></span><input type="number" inputmode="decimal" min="0" data-aw="${k}" value="${i.w}" style="width:92px;text-align:right" aria-label="Poids de ${esc(i.n)} en g"><button class="x" data-ar="${k}" aria-label="Retirer">×</button></li>`).join(""):`<li class="empty">Aucun ingrédient.</li>`;
+  const t=adjTotals();$("adjPer").textContent=isFinite(t.per)?fmt(t.per):"–";
 }
 function calc(){const w=num($("w").value);$("curG").textContent=cur&&!cur.nc&&w>0?fmt(cur.c*w/100):"0"}
 function renderMeal(){
@@ -830,6 +869,22 @@ $("icsAll").onclick=()=>{const G=gear().filter(g=>g.last);if(!G.length){$("icsMs
 $("sCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("sDiag").textContent);$("sCopy").textContent="Copié ✓"}catch(e){$("sCopy").textContent="Copie impossible : sélectionne le texte"}setTimeout(()=>$("sCopy").textContent="Copier les infos techniques",2000)};
 $("sTare").onclick=()=>{if(sc.raw!=null){sc.tare=sc.raw;manualW=false;scaleUI();if(cur&&$("follow").checked){$("w").value=0;calc()}}};
 $("q").oninput=search;
+document.querySelector(".seg").onclick=e=>{const b=e.target.closest("[data-src]");if(!b)return;srcF=b.dataset.src;
+  for(const x of document.querySelectorAll(".seg button"))x.setAttribute("aria-pressed",x===b);
+  $("qLab").textContent=srcF==="rec"?"Recette enregistrée":srcF==="food"?"Aliment":"Aliment ou recette";
+  $("q").placeholder=srcF==="rec"?"Choisis dans la liste ou tape le nom":srcF==="food"?"Tape « pâtes », « pomme »…":"Tape « pâtes », « pomme », une recette…";search()};
+$("q").onfocus=()=>{if(srcF==="rec")search()};
+$("adjBtn").onclick=()=>{if(adj&&cur&&cur.adjusted){$("adj").hidden=false;$("adjBtn").hidden=true;renderAdj()}else openAdj()};
+$("adjIng").addEventListener("input",e=>{const k=e.target.dataset.aw;if(k==null||!adj)return;const w=num(e.target.value);adj.items[+k].w=w>=0?w:0;const t=adjTotals();$("adjPer").textContent=isFinite(t.per)?fmt(t.per):"–";
+  e.target.closest("li").querySelector(".hint").textContent=fmt(adj.items[+k].c*adj.items[+k].w/100)+" g de glucides"});
+$("adjIng").onclick=e=>{const b=e.target.closest("[data-ar]");if(b&&adj){adj.items.splice(+b.dataset.ar,1);renderAdj()}};
+$("adjCooked").oninput=()=>{if(adj){const t=adjTotals();$("adjPer").textContent=isFinite(t.per)?fmt(t.per):"–"}};
+$("adjAdd").onclick=()=>{if(!adj)return;const f=foods().find(x=>x.id===$("adjFood").value),w=num($("adjW").value);if(!f||!(w>0)){$("adjW").focus();return}
+  adj.items.push({n:f.n,w,c:f.c});$("adjW").value="";renderAdj()};
+$("adjCancel").onclick=()=>{adj=null;const id=cur&&cur.id;if(id)choose(id)};
+$("adjOk").onclick=()=>{if(!adj||!cur)return;const t=adjTotals();if(!isFinite(t.per)){$("adjCooked").focus();return}
+  cur={...cur,c:r1(t.per),n:adj.name+" (ajustée)",adjusted:true};$("adj").hidden=true;$("adjBtn").hidden=false;$("adjBtn").textContent="Modifier l'ajustement";
+  $("curName").textContent=cur.n;$("curInfo").textContent=fmt(cur.c)+" g de glucides pour 100 g · ajustée pour ce repas (la recette enregistrée ne change pas)";calc();$("w").focus()};
 $("qres").onclick=e=>{const b=e.target.closest("[data-id]");if(b)choose(b.dataset.id)};
 $("recent").onclick=e=>{const b=e.target.closest("[data-id]");if(b)choose(b.dataset.id)};
 $("w").oninput=()=>{manualW=true;calc()};
@@ -837,7 +892,7 @@ $("follow").onchange=()=>{manualW=false;if($("follow").checked&&sc.raw!=null){$(
 $("portions").onclick=e=>{const b=e.target.closest("[data-p]");if(b){manualW=true;$("w").value=b.dataset.p;calc()}};
 $("add").onclick=()=>{const w=num($("w").value);if(!cur||(!cur.nc&&!(w>0))){$("w").focus();return}
   meal.push(cur.nc?{n:cur.n,w:w>0?w:0,g:0,nc:true,cat:cur.cat}:{n:cur.n,w,g:r1(cur.c*w/100),cat:cur.cat});recent=[cur.id,...recent.filter(x=>x!==cur.id)].slice(0,12);try{localStorage.setItem(LS+"-recent",JSON.stringify(recent))}catch(e){}
-  if(sc.raw!=null)sc.tare=sc.raw;cur=null;$("cur").hidden=true;scaleUI();renderMeal();renderRecent()};
+  if(sc.raw!=null)sc.tare=sc.raw;cur=null;adj=null;$("adj").hidden=true;$("cur").hidden=true;scaleUI();renderMeal();renderRecent()};
 $("meal").onclick=e=>{const b=e.target.closest("[data-rm]");if(b){meal.splice(+b.dataset.rm,1);renderMeal()}};
 $("saveMeal").onclick=async()=>{if(!meal.length)return;const d=new Date();
   const m={id:uid(),d:ymd(d),h:hm(d),at:d.getTime(),type:$("mtype").value,by:myName()||undefined,items:meal.map(x=>x.nc?{n:x.n,w:x.w,g:0,nc:true,cat:x.cat}:{n:x.n,w:x.w,g:x.g,cat:x.cat}),total:r1(meal.reduce((s,x)=>s+x.g,0))};
