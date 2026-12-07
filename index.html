@@ -477,7 +477,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.4.1";
+const APP_VERSION="1.5.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -630,7 +630,7 @@ function renderGear(){
       <div class="row" style="margin-top:10px"><button class="ghost" data-save="${esc(g.id)}">Enregistrer</button><button class="ghost" data-rmg="${esc(g.id)}">Ne plus suivre</button></div></details></div>`;
   }).join("");
   const H=S.changes.slice().sort((a,b)=>b.at-a.at).slice(0,15);
-  $("hist").innerHTML=H.length?H.map(c=>`<li><span><b>${esc(c.itemName)}</b>${c.site?" · "+esc(c.site):""}${c.by?`<br><span class="hint">par ${esc(c.by)}</span>`:""}</span><span class="num hint">${esc(dateFr(c.at))}</span><button class="x" data-dc="${esc(c.id)}" aria-label="Supprimer">×</button></li>`).join(""):`<li class="empty">Aucun changement enregistré.</li>`;
+  $("hist").innerHTML=H.length?H.map(c=>`<li><span><b>${esc(c.itemName)}</b>${c.site?" · "+esc(c.site):""}${c.by?`<br><span class="hint">par ${esc(c.by)}${c.byRel?", "+esc(c.byRel):""}</span>`:""}</span><span class="num hint">${esc(dateFr(c.at))}</span><button class="x" data-dc="${esc(c.id)}" aria-label="Supprimer">×</button></li>`).join(""):`<li class="empty">Aucun changement enregistré.</li>`;
 }
 const lastBackup=()=>{try{return +localStorage.getItem(LS+"-backup-"+(fam||"local"))||0}catch(e){return 0}};
 const isOwner=()=>!!(fb&&fb.auth.currentUser&&famInfo&&famInfo.owner===fb.auth.currentUser.uid);
@@ -663,7 +663,7 @@ function renderJournal(){
   $("jList").innerHTML=keys.slice(0,days).map(k=>{
     const L=byDay[k].sort((a,b)=>(a.at||0)-(b.at||0)),t=L.reduce((s,m)=>s+(+m.total||0),0);
     const [y,mo,da]=k.split("-").map(Number),lab=new Date(y,mo-1,da).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
-    return `<div class="day"><h3><span>${esc(lab)}</span><span>${fmt(t)} g</span></h3><ul class="list l3 jr">${L.map(m=>`<li><span><b>${esc(m.type)}</b> <span class="hint">${esc(m.h)}</span><small>${esc((m.items||[]).map(i=>i.n+(+i.w>0?" "+fmt(+i.w)+" g":"")+(i.nc?" (ne compte pas)":"")).join(" · "))}${m.by?" · saisi par "+esc(m.by):""}</small></span><span class="num"><b>${fmt(+m.total||0)} g</b></span><span class="acts"><button class="x" data-again="${esc(m.id)}" aria-label="Refaire ce repas" title="Refaire ce repas">↻</button><button class="x" data-dj="${esc(m.id)}" aria-label="Supprimer">×</button></span></li>`).join("")}</ul></div>`;
+    return `<div class="day"><h3><span>${esc(lab)}</span><span>${fmt(t)} g</span></h3><ul class="list l3 jr">${L.map(m=>`<li><span><b>${esc(m.type)}</b> <span class="hint">${esc(m.h)}</span><small>${esc((m.items||[]).map(i=>i.n+(+i.w>0?" "+fmt(+i.w)+" g":"")+(i.nc?" (ne compte pas)":"")).join(" · "))}${m.by?" · saisi par "+esc(m.by)+(m.byRel?", "+esc(m.byRel):""):""}</small></span><span class="num"><b>${fmt(+m.total||0)} g</b></span><span class="acts"><button class="x" data-again="${esc(m.id)}" aria-label="Refaire ce repas" title="Refaire ce repas">↻</button><button class="x" data-dj="${esc(m.id)}" aria-label="Supprimer">×</button></span></li>`).join("")}</ul></div>`;
   }).join("");
 }
 function csv(){
@@ -738,7 +738,7 @@ let knownMeals=null;
 function checkNewMeals(){
   const ids=new Set(S.repas.map(m=>m.id));
   if(knownMeals){const mine=myName();for(const m of S.repas)if(!knownMeals.has(m.id)&&m.by&&m.by!==mine&&Date.now()-(m.at||0)<6*3600000&&mealNotifOn()){
-    const t=`${m.by} a enregistré le ${String(m.type||"repas").toLowerCase()} de ${prefs().name} : ${fmt(+m.total||0)} g de glucides`;toast(t);sysNotify("Repas enregistré",t,"meal-"+m.id)}}
+    const t=`${m.by}${m.byRel?" ("+m.byRel+")":""} a enregistré le ${String(m.type||"repas").toLowerCase()} de ${prefs().name} : ${fmt(+m.total||0)} g de glucides`;toast(t);sysNotify("Repas enregistré",t,"meal-"+m.id)}}
   knownMeals=ids;
 }
 
@@ -897,7 +897,7 @@ $("add").onclick=()=>{const w=num($("w").value);if(!cur||(!cur.nc&&!(w>0))){$("w
   if(sc.raw!=null)sc.tare=sc.raw;cur=null;adj=null;$("adj").hidden=true;$("cur").hidden=true;scaleUI();renderMeal();renderRecent()};
 $("meal").onclick=e=>{const b=e.target.closest("[data-rm]");if(b){meal.splice(+b.dataset.rm,1);renderMeal()}};
 $("saveMeal").onclick=async()=>{if(!meal.length)return;const d=new Date();
-  const m={id:uid(),d:ymd(d),h:hm(d),at:d.getTime(),type:$("mtype").value,by:myName()||undefined,items:meal.map(x=>x.nc?{n:x.n,w:x.w,g:0,nc:true,cat:x.cat}:{n:x.n,w:x.w,g:x.g,cat:x.cat}),total:r1(meal.reduce((s,x)=>s+x.g,0))};
+  const m={id:uid(),d:ymd(d),h:hm(d),at:d.getTime(),type:$("mtype").value,by:myName()||undefined,byRel:myRel()||undefined,items:meal.map(x=>x.nc?{n:x.n,w:x.w,g:0,nc:true,cat:x.cat}:{n:x.n,w:x.w,g:x.g,cat:x.cat}),total:r1(meal.reduce((s,x)=>s+x.g,0))};
   if(await put("repas",m)){meal=[];renderMeal();tab="journal";show()}};
 $("gear").onclick=async e=>{
   const t=e.target.closest("button");if(!t)return;const G=gear(),find=id=>G.find(g=>g.id===id);
@@ -906,7 +906,7 @@ $("gear").onclick=async e=>{
   else if(t.dataset.ics){const g=find(t.dataset.ics);if(g)ics(g)}
   else if(t.dataset.ok){const g=find(t.dataset.ok);if(!g)return;const at=new Date($("cAt").value).getTime()||Date.now();
     const ng={...g,last:at};if(g.stock!=null)ng.stock=Math.max(0,g.stock-1);
-    if(await put("materiel",ng)){await put("changes",{id:uid(),item:g.id,itemName:g.n,at,site:g.sites?chgSite:null,by:myName()||undefined});openChg=null;chgSite=null;notified.delete(g.id);renderAll()}}
+    if(await put("materiel",ng)){await put("changes",{id:uid(),item:g.id,itemName:g.n,at,site:g.sites?chgSite:null,by:myName()||undefined,byRel:myRel()||undefined});openChg=null;chgSite=null;notified.delete(g.id);renderAll()}}
   else if(t.dataset.save){const g=find(t.dataset.save);if(!g)return;const get=f=>$("gear").querySelector(`[data-g="${CSS.escape(g.id)}"][data-f="${f}"]`).value;
     const d=num(get("days")),s=get("stock").trim(),m=num(get("min"));const ng={...g,days:d>0?d:g.days,stock:s===""?null:Math.round(num(s)||0),min:isFinite(m)?Math.round(m):g.min};
     if(await put("materiel",ng)){notified.delete(g.id);notified.delete(g.id+"-s");renderAll()}}
@@ -969,7 +969,7 @@ function renderBackup(){
   if(own){const L=(famInfo.members||[]).slice().sort((a,b)=>(a.id===famInfo.owner?-1:b.id===famInfo.owner?1:0)||String(a.role).localeCompare(b.role));
     $("adminInfo").innerHTML=`<p>Membres du carnet (${L.length}) :</p><div class="blist">${L.map(x=>{const adm=x.id===famInfo.owner;return `<div class="gi" style="padding:12px 14px">
       <div class="gh"><b>${esc(fullName(x))}</b><span class="hint">${esc(x.email||"")}</span></div>
-      ${adm?`<div class="hint" style="margin-top:4px">Administrateur · depuis le ${esc(new Date(x.at||0).toLocaleDateString("fr-FR"))}</div>`:`<div class="row" style="margin-top:8px;align-items:center"><div><label>Rôle</label><select data-mrole="${esc(x.id)}">${ROLES.map(r=>`<option${r===x.role?" selected":""}>${r}</option>`).join("")}</select></div>
+      ${adm?`<div class="hint" style="margin-top:4px">Administrateur · depuis le ${esc(new Date(x.at||0).toLocaleDateString("fr-FR"))}</div>`:`<div class="row" style="margin-top:8px;align-items:center"><div><label>Lien avec ${esc(prefs().name)}</label><select data-mrole="${esc(x.id)}">${(ROLES.includes(x.role)?ROLES:[x.role||"Autre",...ROLES]).map(r=>`<option${r===x.role?" selected":""}>${esc(r)}</option>`).join("")}</select></div>
         <button class="ghost" data-mdel="${esc(x.id)}" style="flex:0 0 auto">Retirer</button></div><div class="hint" style="margin-top:4px">Depuis le ${esc(new Date(x.at||0).toLocaleDateString("fr-FR"))}</div>`}</div>`}).join("")||'<p class="empty">Chargement…</p>'}</div>
     <p class="hint" style="margin-top:12px">Avant chaque mise à jour de l'appli : exporte toutes les données ci-dessus. La procédure est dans le LISEZMOI (partie « Mettre à jour »).</p>`}
 }
@@ -1011,11 +1011,13 @@ const loadScript=src=>new Promise((ok,ko)=>{const s=document.createElement("scri
 const genCode=()=>{const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789",r=new Uint32Array(6);crypto.getRandomValues(r);return Array.from(r,x=>A[x%A.length]).join("")};
 const errFr=e=>{const c=(e&&e.code)||"";return /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)?"E-mail ou mot de passe incorrect.":/email-already-in-use/.test(c)?"Un compte existe déjà avec cet e-mail : utilise « Se connecter ».":/weak-password/.test(c)?"Mot de passe trop court (6 caractères minimum).":/invalid-email/.test(c)?"Adresse e-mail invalide.":/network-request-failed|unavailable/.test(c)?"Pas de connexion internet.":/too-many-requests/.test(c)?"Trop d'essais : réessaie dans quelques minutes.":/permission-denied/.test(c)?"Accès refusé (vérifie les règles Firestore, voir le guide).":(e&&e.message)||"Erreur inconnue."};
 function famKey(uid){return LS+"-fam-"+uid}
-const ROLES=["Parent 1","Parent 2","Autre proche"];
+const ROLES=["Maman","Papa","Grand-parent","Nounou / assistante maternelle","École / cantine","Autre"];
 const meU=()=>fb&&fb.auth.currentUser;
 const me=()=>{const u=meU();return u&&famInfo&&famInfo.members?famInfo.members.find(x=>x.id===u.uid)||null:null};
 const fullName=m=>m?[m.prenom,m.nom].filter(Boolean).join(" ")||m.email||"?":"";
 const myName=()=>{const m=me();return m&&(m.prenom||m.email)||""};
+const relOf=r=>!r||r==="Administrateur"||/^Parent [12]$|^Autre proche$/.test(r)?"":r==="Autre"?"":r.split(" / ")[0].toLowerCase();
+const myRel=()=>{const m=me();return m?relOf(m.role):""};
 function renderAccount(){
   renderWho();const el=$("acc");if(!el)return;
   if(window.claude){el.innerHTML=`<p class="hint">Dans Claude, le carnet est partagé avec les personnes à qui tu partages la page.</p>`;return}
@@ -1034,7 +1036,7 @@ function renderAccount(){
     <h3 style="font-size:18px;margin:16px 0 4px">Créer le carnet</h3><p class="hint" style="margin:0 0 8px">Une seule personne le fait : elle devient l'administrateur (invitations, membres, sauvegardes).</p>
     <button class="btn wide" style="margin-top:0" data-a="create">Créer le carnet (administrateur)</button>
     <h3 style="font-size:18px;margin:20px 0 4px">Rejoindre un carnet existant</h3><p class="hint" style="margin:0 0 8px">Avec le code reçu de l'administrateur.</p>
-    <div class="row"><div><label for="aRole">Je suis</label><select id="aRole">${ROLES.map(r=>`<option>${r}</option>`).join("")}</select></div>
+    <div class="row"><div><label for="aRole" id="aRoleL">Lien avec ${esc(prefs().name)}</label><select id="aRole">${ROLES.map(r=>`<option>${r}</option>`).join("")}</select></div>
       <div><label for="aCode">Code d'invitation</label><input id="aCode" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"></div></div>
     <button class="btn wide" data-a="join">Rejoindre</button>
     <button class="ghost wide" data-a="out">Se déconnecter</button>`;return}
@@ -1043,7 +1045,7 @@ function renderAccount(){
     ${needName?`<div class="warn" style="margin:8px 0"><b>Complète ton profil</b><div class="row" style="margin-top:8px"><div><label for="pPre">Prénom</label><input id="pPre" maxlength="40"></div><div><label for="pNom">Nom</label><input id="pNom" maxlength="40"></div></div><button class="btn wide" data-a="profile">Enregistrer</button></div>`:""}
     ${own?`<p style="margin-top:10px">Code d'invitation à donner aux parents :</p>
     <p style="font:600 34px/1 Fredoka,sans-serif;letter-spacing:.15em;color:var(--main);margin:6px 0 4px">${esc(famInfo&&famInfo.code||"……")}</p>
-    <p class="hint">Chacun crée son compte dans l'appli, choisit « Parent 1 » ou « Parent 2 » et tape ce code dans « Rejoindre un carnet existant ». La liste des membres est dans la carte Administration.</p>`
+    <p class="hint">Chacun crée son compte dans l'appli, choisit son lien avec Louise (maman, papa, grand-parent…) et tape ce code dans « Rejoindre un carnet existant ». La liste des membres est dans la carte Administration.</p>`
     :`<p class="hint">Pour inviter quelqu'un, demande le code à l'administrateur.</p>`}
     <button class="ghost wide" data-a="out">Se déconnecter</button>`;
 }
@@ -1073,7 +1075,7 @@ async function accAction(a){
     else if(a==="reset"){if(!em())throw{message:"Tape d'abord ton e-mail."};await fb.auth.sendPasswordResetEmail(em());accMsg("E-mail de réinitialisation envoyé.")}
     else if(a==="out"){await fb.auth.signOut()}
     else if(a==="profile"){const pre=($("pPre").value||"").trim(),nom=($("pNom").value||"").trim();if(!pre||!nom)throw{message:"Remplis le prénom et le nom."};
-      const cur=me()||{email:u.email,at:Date.now(),role:isOwner()?"Administrateur":"Parent 1"};const {id:_i,...rest}=cur;
+      const cur=me()||{email:u.email,at:Date.now(),role:isOwner()?"Administrateur":"Autre"};const {id:_i,...rest}=cur;
       await fb.fs.doc(`families/${fam}/members/${u.uid}`).set({...rest,prenom:pre,nom});accMsg("Profil enregistré ✓")}
     else if(a==="create"){const id=fb.fs.collection("families").doc().id,code=genCode(),cp=$("aCopy").checked,pre=($("aPre").value||"").trim(),nom=($("aNom").value||"").trim();
       if(!pre||!nom)throw{message:"Remplis ton prénom et ton nom."};
@@ -1084,7 +1086,7 @@ async function accAction(a){
     else if(a==="join"){const code=($("aCode").value||"").trim().toUpperCase(),cp=$("aCopy").checked,pre=($("aPre").value||"").trim(),nom=($("aNom").value||"").trim(),role=$("aRole").value;
       if(!pre||!nom)throw{message:"Remplis ton prénom et ton nom."};if(code.length!==6)throw{message:"Le code fait 6 caractères."};
       const inv=await fb.fs.doc("invites/"+code).get();if(!inv.exists)throw{message:"Code inconnu : vérifie-le avec l'administrateur."};
-      const id=inv.data().famId;await fb.fs.doc(`families/${id}/members/${u.uid}`).set({email:u.email,code,at:Date.now(),prenom:pre,nom,role:ROLES.includes(role)?role:"Autre proche"});
+      const id=inv.data().famId;await fb.fs.doc(`families/${id}/members/${u.uid}`).set({email:u.email,code,at:Date.now(),prenom:pre,nom,role:ROLES.includes(role)?role:"Autre"});
       await setFam(u,id);startSync();if(cp)copyLocal(false);accMsg("Carnet familial rejoint ✓")}
   }catch(e){accMsg(errFr(e))}
   accBusy=false;renderAccount();
