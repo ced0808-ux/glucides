@@ -405,10 +405,17 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
     <p class="hint" id="pinMsg"></p>
   </div>
   <div class="card">
-    <h2>Rappels</h2>
-    <p class="hint">Quand l'appli est ouverte (ou encore active en arrière-plan), le téléphone affiche une notification pour les changements de pompe ou de capteur à faire et pour les repas enregistrés par un autre membre. Appli fermée, ce sont les rappels mis dans l'agenda du téléphone qui préviennent.</p>
-    <button class="ghost wide" id="nOn">Activer les notifications du téléphone</button>
-    <label class="follow" style="margin-top:12px"><input type="checkbox" id="nMeal"> Me prévenir quand un autre membre enregistre un repas</label>
+    <h2>Notifications</h2>
+    <p class="hint" id="pushInfo"></p>
+    <button class="btn wide" id="nOn">Activer les notifications sur ce téléphone</button>
+    <div id="pushPrefs" style="margin-top:10px">
+      <label class="follow"><input type="checkbox" id="pMeals" checked> Repas enregistrés par les autres</label>
+      <label class="follow"><input type="checkbox" id="pGear" checked> Changements de pompe et de capteur</label>
+      <label class="follow"><input type="checkbox" id="pRdv" checked> Rendez-vous médicaux</label>
+    </div>
+    <p class="hint" id="pushMsg" aria-live="polite"></p>
+    <h3 style="font-size:17px;margin:16px 0 4px">Agenda du téléphone</h3>
+    <p class="hint">Les alarmes de l'agenda sonnent même sans réseau.</p>
     <button class="ghost wide" id="icsAll">Mettre tous les rappels de la pompe dans l'agenda</button>
     <p class="hint" id="icsMsg"></p>
   </div>
@@ -587,7 +594,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.8.0";
+const APP_VERSION="1.9.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -893,9 +900,10 @@ addEventListener("online",()=>renderWho());addEventListener("offline",()=>render
 
 /* ================= Notifications ================= */
 function toast(t){const el=$("toast");el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,6000)}
-function sysNotify(title,body,tag){if(typeof Notification==="undefined"||Notification.permission!=="granted")return;
+function sysNotify(title,body,tag){if(pushOn()||typeof Notification==="undefined"||Notification.permission!=="granted")return;
   try{(navigator.serviceWorker&&navigator.serviceWorker.controller?navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:"icon-192.png",tag})):Promise.reject()).catch(()=>{try{new Notification(title,{body,tag})}catch(e){}})}catch(e){}}
-const mealNotifOn=()=>{try{return localStorage.getItem(LS+"-nmeal")!=="0"}catch(e){return true}};
+const pushOn=()=>{try{return localStorage.getItem(LS+"-push")==="1"}catch(e){return false}};
+const mealNotifOn=()=>{try{return localStorage.getItem(LS+"-pmeals")!=="0"}catch(e){return true}};
 let knownMeals=null;
 function checkNewMeals(){
   const ids=new Set(S.repas.map(m=>m.id));
@@ -998,7 +1006,7 @@ function renderBase(){
     <span class="fn"><label><input type="checkbox" data-f="nc"${f.nc?" checked":""}> Ne compte pas</label><select data-f="cat" aria-label="Catégorie" style="min-height:38px;padding:4px 6px;font-size:13px;margin-top:4px">${CATS.filter(c=>c!=="Plats maison").map(c=>`<option${c===f.cat?" selected":""}>${c}</option>`).join("")}</select></span>
     <span class="rs">${mine?`<button class="x" data-del="${id}" aria-label="Supprimer" title="Supprimer">×</button>`:f.fixed?`<button class="x" data-breset="${id}" aria-label="Remettre la valeur d'origine" title="Valeur d'origine">↺</button>`:""}</span></div>`}).join(""):`<p class="empty">Aucun aliment ne correspond.</p>`;
 }
-function renderAll(){renderWho();renderRdv();renderFreq();if(mode==="parent"&&tab==="suivi")renderSuivi();renderIdeas();renderBackup();renderPrefs();renderMeal();renderRecent();fillSelect();renderIng();renderRec();fillEmo();renderBase();renderJournal();renderGear();renderAlerts();if(mode==="kid")renderKid()}
+function renderAll(){renderWho();try{renderPush()}catch(e){}renderRdv();renderFreq();if(mode==="parent"&&tab==="suivi")renderSuivi();renderIdeas();renderBackup();renderPrefs();renderMeal();renderRecent();fillSelect();renderIng();renderRec();fillEmo();renderBase();renderJournal();renderGear();renderAlerts();if(mode==="kid")renderKid()}
 function show(){
   const parent=mode==="parent";$("tabs").hidden=!parent;
   $("mParent").setAttribute("aria-pressed",parent);$("mKid").setAttribute("aria-pressed",!parent);
@@ -1030,7 +1038,6 @@ $("cChips").onclick=e=>{const b=e.target.closest("[data-cat]");if(!b)return;cons
 $("ideas").onclick=e=>{const b=e.target.closest("[data-idea]");if(!b)return;const it=IDEAS[+b.dataset.idea],c=ideaCalc(it);
   ing=c.L.filter(x=>x.f).map(x=>({n:x.n,w:x.w,g:x.g}));$("rName").value=it.n;$("rCooked").value="";renderIng();
   $("rName").scrollIntoView({block:"center"});$("rCooked").focus({preventScroll:true});toast("Ingrédients ajoutés. Pèse le plat cuit, saisis son poids, puis « Enregistrer la recette ».")};
-$("nMeal").checked=mealNotifOn();$("nMeal").onchange=()=>{try{localStorage.setItem(LS+"-nmeal",$("nMeal").checked?"1":"0")}catch(e){}};
 $("freqSave").onclick=async()=>{let n=0,bad=0;for(const i of $("freq").querySelectorAll("[data-fq]")){const g=gear().find(x=>x.id===i.dataset.fq),d=num(i.value);if(!g)continue;
     if(!(d>=0.5&&d<=90)){bad++;continue}if(d!==g.days){await put("materiel",{...g,days:d});notified.delete(g.id);n++}}
   $("freqMsg").textContent=bad?"Une valeur n'est pas valable (entre 0,5 et 90 jours).":n?n+" fréquence(s) enregistrée(s) ✓ — pense à remettre les rappels dans l'agenda.":"Rien n'a changé.";document.activeElement?.blur?.();renderFreq();renderGear()};
@@ -1075,7 +1082,7 @@ $("add").onclick=()=>{const w=num($("w").value);if(!cur||(!cur.nc&&!(w>0))){$("w
   if(sc.raw!=null)sc.tare=sc.raw;cur=null;adj=null;$("adj").hidden=true;$("cur").hidden=true;scaleUI();renderMeal();renderRecent()};
 $("meal").onclick=e=>{const b=e.target.closest("[data-rm]");if(b){meal.splice(+b.dataset.rm,1);renderMeal()}};
 $("saveMeal").onclick=async()=>{if(!meal.length)return;const d=new Date();
-  const m={id:uid(),d:ymd(d),h:hm(d),at:d.getTime(),type:$("mtype").value,by:myName()||undefined,byRel:myRel()||undefined,items:meal.map(x=>x.nc?{n:x.n,w:x.w,g:0,nc:true,cat:x.cat}:{n:x.n,w:x.w,g:x.g,cat:x.cat}),total:r1(meal.reduce((s,x)=>s+x.g,0))};
+  const m={id:uid(),d:ymd(d),h:hm(d),at:d.getTime(),type:$("mtype").value,by:myName()||undefined,byUid:(fb&&fb.auth.currentUser&&fam)?fb.auth.currentUser.uid:undefined,byRel:myRel()||undefined,items:meal.map(x=>x.nc?{n:x.n,w:x.w,g:0,nc:true,cat:x.cat}:{n:x.n,w:x.w,g:x.g,cat:x.cat}),total:r1(meal.reduce((s,x)=>s+x.g,0))};
   if(await put("repas",m)){meal=[];renderMeal();tab="journal";show()}};
 $("gear").onclick=async e=>{
   const t=e.target.closest("button");if(!t)return;const G=gear(),find=id=>G.find(g=>g.id===id);
@@ -1126,8 +1133,42 @@ $("pinSave").onclick=async()=>{const o=$("pinOld").value,n=$("pinNew").value;
   if(o!==pin()){$("pinMsg").textContent="Le code actuel n'est pas bon.";return}
   if(!/^\d{4}$/.test(n)){$("pinMsg").textContent="Le nouveau code doit faire exactement 4 chiffres.";return}
   const p=prefs();p.pin=n;if(await put("prefs",p)){$("pinOld").value="";$("pinNew").value="";$("pinMsg").textContent="Code changé ✓"}};
-$("nOn").onclick=async()=>{if(typeof Notification==="undefined"){$("nOn").textContent="Notifications indisponibles ici";return}
-  try{const r=await Notification.requestPermission();$("nOn").textContent=r==="granted"?"Notifications activées ✓":"Notifications refusées";renderAlerts()}catch(e){$("nOn").textContent="Notifications indisponibles ici"}};
+let permState=null;
+function pushPrefs(){return {meals:$("pMeals").checked,gear:$("pGear").checked,rdv:$("pRdv").checked}}
+function renderPush(){
+  const can=typeof Notification!=="undefined"&&"serviceWorker" in navigator,perm=can?(permState||Notification.permission):"unsupported";
+  let shared=false,vapid=false;try{shared=!!(FB_CFG&&fb&&fb.auth.currentUser&&fam);vapid=!!(FB_CFG&&FB_CFG.vapidKey)}catch(e){}
+  $("pushInfo").textContent=!can?"Ce navigateur ne gère pas les notifications. Utilise l'appli installée depuis Chrome."
+    :shared&&vapid?"Les notifications arrivent même appli fermée (avec quelques minutes de décalage), à condition que le téléphone ait du réseau."
+    :shared?"Pour recevoir les notifications appli fermée, l'administrateur doit d'abord terminer la configuration (guide NOTIFICATIONS.md). En attendant, elles arrivent quand l'appli est ouverte."
+    :"Connecte-toi au carnet familial (Compte et partage) pour recevoir les notifications même appli fermée. Sans compte, elles arrivent seulement appli ouverte.";
+  $("nOn").textContent=perm==="granted"?(pushOn()?"Notifications activées ✓ (appli fermée aussi)":"Notifications activées ✓ (appli ouverte)"):perm==="denied"?"Notifications bloquées : autorise-les dans les réglages du téléphone":"Activer les notifications sur ce téléphone";
+  try{const p=JSON.parse(localStorage.getItem(LS+"-pprefs")||"{}");for(const [k,id] of [["meals","pMeals"],["gear","pGear"],["rdv","pRdv"]])if(k in p)$(id).checked=!!p[k]}catch(e){}
+}
+async function savePushPrefs(){const p=pushPrefs();try{localStorage.setItem(LS+"-pprefs",JSON.stringify(p));localStorage.setItem(LS+"-pmeals",p.meals?"1":"0")}catch(e){}
+  try{if(pushOn()&&fb&&fam&&fb.auth.currentUser)await fb.fs.doc(`families/${fam}/tokens/${fb.auth.currentUser.uid}`).set({prefs:p,at:Date.now()},{merge:true})}catch(e){}}
+async function enablePush(){
+  $("pushMsg").textContent="";
+  if(typeof Notification==="undefined"){renderPush();return}
+  const r=await Notification.requestPermission().catch(()=>"denied");permState=r;if(r!=="granted"){renderPush();return}
+  let shared=false,vapid=null;try{shared=!!(FB_CFG&&fb&&fb.auth.currentUser&&fam);vapid=FB_CFG&&FB_CFG.vapidKey}catch(e){}
+  if(!shared||!vapid){renderPush();$("pushMsg").textContent=shared?"Activées quand l'appli est ouverte. Pour l'appli fermée, la configuration reste à terminer par l'administrateur.":"Activées quand l'appli est ouverte.";return}
+  try{
+    $("pushMsg").textContent="Inscription du téléphone…";
+    const reg=(await navigator.serviceWorker.getRegistration())||(await navigator.serviceWorker.register("sw.js"));
+    await navigator.serviceWorker.ready;
+    if(!firebase.messaging)await loadScript(`https://www.gstatic.com/firebasejs/${FBV}/firebase-messaging-compat.js`);
+    const token=await firebase.messaging().getToken({vapidKey:vapid,serviceWorkerRegistration:reg});
+    if(!token)throw{message:"Aucun jeton reçu."};
+    const u=fb.auth.currentUser,key="t"+Array.from(token.slice(-24)).reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7).toString(36);
+    await fb.fs.doc(`families/${fam}/tokens/${u.uid}`).set({tokens:{[key]:token},prefs:pushPrefs(),email:u.email,at:Date.now()},{merge:true});
+    try{localStorage.setItem(LS+"-push","1")}catch(e){}
+    $("pushMsg").textContent="Ce téléphone recevra les notifications, même appli fermée ✓";
+  }catch(e){$("pushMsg").textContent="Inscription impossible : "+((e&&(e.message||e.code))||"erreur inconnue")}
+  renderPush();
+}
+$("nOn").onclick=enablePush;
+for(const id of ["pMeals","pGear","pRdv"])$(id).onchange=savePushPrefs;
 async function exportAll(){
   if(window.claude){$("bMsg").textContent="L'export de fichier ne marche pas dans cet aperçu : utilise l'appli installée.";return}
   const meta={app:"glucides",v:2,appVersion:APP_VERSION,at:Date.now(),mode:db&&db.fire?"carnet familial":window.claude?"claude":"ce téléphone",counts:{}};
