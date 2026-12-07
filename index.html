@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f5c6b">
+<title>Glucides de Louise</title>
+<link rel="manifest" href="manifest.webmanifest">
+<script src="firebase-config.js"></script>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calme, rassurant, pratique — une famille qui compte vite, une enfant qui joue.
+   IDEA: le carnet familial posé à côté de la balance et de la boîte de fournitures.
+   PICTURE: le gros chiffre de glucides en direct ; les comptes à rebours du matériel ; pour Louise, assiettes et billes.
+   COLOUR and TYPE: blanc, bleu-vert profond, pêche pour les alertes, jaune soleil pour Louise. Fredoka + Nunito.
+   LAYOUT: une colonne de téléphone, onglets en haut, alertes juste dessous. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c262c);--ink:light-dark(#12323a,#e8f3f1);--mut:light-dark(#4f6b71,#a6c4c1);--soft:light-dark(#edf6f4,#12353d);--line:light-dark(#d3e5e1,#23515a);--main:light-dark(#0f5c6b,#7fd3d1);--onmain:light-dark(#ffffff,#08262c);--peach:light-dark(#ffe1cf,#5a3424);--peachInk:light-dark(#7a3512,#ffd2bb);--sun:#ffd23f;--ok:light-dark(#1f7a47,#7fdca4);--bad:light-dark(#b3261e,#ffb4ab)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:23px}
+button,input,select{font:inherit;color:inherit}
+input,select{font-size:16px;min-height:48px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button{min-height:44px;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;font-weight:700}
+.btn{background:var(--main);color:var(--onmain)}.ghost{background:var(--soft);color:var(--ink)}.wide{width:100%;margin-top:14px}
+nav[hidden]{display:none!important}
+.card .ghost,.gi .ghost,.chips .ghost{background:var(--bg);border:1.5px solid var(--line)}
+.x{background:none;color:var(--mut);min-width:44px;padding:0;font-size:22px}
+.hint{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--main);color:var(--onmain);padding:16px max(4vw,16px) 0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:760px;margin:auto}
+header h1{font-size:clamp(24px,6vw,32px)}
+.brand{display:flex;align-items:center;gap:12px}.brand img{width:44px;height:44px;border-radius:12px;box-shadow:0 0 0 2px rgb(255 255 255 / .35);flex:none}
+.mode{display:flex;background:rgb(255 255 255 / .16);border-radius:999px;padding:4px}
+.mode button{background:none;color:inherit;border-radius:999px;padding:8px 16px;position:relative;overflow:hidden}
+.mode button[aria-pressed=true]{background:var(--onmain);color:var(--main)}
+nav{display:flex;gap:2px;overflow-x:auto;max-width:760px;margin:12px auto 0;scrollbar-width:none}
+nav button{flex:none;background:none;color:inherit;opacity:.82;border-radius:12px 12px 0 0;padding:10px 14px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+#sync{font-size:13px;opacity:.85;max-width:760px;margin:4px auto 0}
+main{max-width:760px;margin:auto;padding:18px max(4vw,16px) 56px}
+section[hidden]{display:none}
+.card{background:var(--soft);border-radius:18px;padding:18px;margin-bottom:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1 1 140px}
+label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
+.alerts{display:grid;gap:8px;margin-bottom:16px}.alerts:empty{display:none}
+.alert{background:var(--peach);color:var(--peachInk);border-radius:14px;padding:10px 14px;font-weight:700;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.alert button{background:rgb(0 0 0 / .08);color:inherit;min-height:36px;padding:6px 12px;flex:none}
+</style>
+<header>
+  <div class="top">
+    <div class="brand"><img src="icon.svg" alt="" width="44" height="44"><h1 id="title">Les glucides de Louise</h1></div>
+    <div class="mode" role="group" aria-label="Mode">
+      <button id="mParent" aria-pressed="true">Parents</button>
+      <button id="mKid" aria-pressed="false">Louise</button>
+    </div>
+  </div>
+  <div id="sync"></div>
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-t="repas" aria-selected="true">Repas</button>
+    <button role="tab" data-t="materiel" aria-selected="false">Pompe &amp; capteur</button>
+    <button role="tab" data-t="journal" aria-selected="false">Journal</button>
+    <button role="tab" data-t="recettes" aria-selected="false">Recettes</button>
+    <button role="tab" data-t="aliments" aria-selected="false">Aliments</button>
+    <button role="tab" data-t="reglages" aria-selected="false">Réglages</button>
+  </nav>
+</header>
+
+<main>
+<div class="alerts" id="alerts"></div>
+
+<style>
+.scale{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:14px}
+.scale b{font:600 22px Fredoka,sans-serif;white-space:nowrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mut);margin-right:6px}.dot.on{background:var(--ok)}
+.scale .acts{display:flex;gap:8px;flex-wrap:wrap}
+.big{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
+.res{text-align:right}.res b{display:block;font:600 clamp(44px,12vw,64px)/1 Fredoka,sans-serif;color:var(--main)}
+.res span{font-weight:700}
+.list{list-style:none;margin:8px 0 0;padding:0;border-radius:14px;overflow:hidden;border:1.5px solid var(--line);background:var(--bg)}
+.list li{border-top:1px solid var(--line)}.list li:first-child{border-top:0}
+.pick{display:flex;width:100%;justify-content:space-between;gap:10px;background:none;border-radius:0;text-align:left;font-weight:600}
+.pick small{color:var(--mut);white-space:nowrap;font-weight:600}
+.l3 li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:7px 6px 7px 14px}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:14px 0;font-weight:800}
+.tot b{font:600 40px/1 Fredoka,sans-serif;color:var(--main);white-space:nowrap}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chips button{flex:none;min-height:40px;padding:6px 12px}
+.sel{font-family:Fredoka,sans-serif;font-size:22px}
+.empty{padding:14px;color:var(--mut);text-align:center}
+.warn{background:var(--peach);color:var(--peachInk);border-radius:14px;padding:12px 14px;font-size:14px}
+.follow{display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px;margin-top:8px}.follow input{width:22px;min-height:22px}
+@media(max-width:600px){.big{grid-template-columns:1fr}.res{text-align:left}}
+</style>
+<section id="repas">
+  <div class="scale">
+    <span><span class="dot" id="sDot"></span><span id="sName">Balance non connectée</span></span>
+    <b id="sW" hidden>0 g</b>
+    <span class="acts"><button class="ghost" id="sTare" hidden>Tare</button><button class="ghost" id="sConn">Connecter la balance</button></span>
+  </div>
+  <div class="card">
+    <label for="q">Aliment</label>
+    <input id="q" type="search" placeholder="Tape « pâtes », « pomme », une recette…" autocomplete="off">
+    <ul class="list" id="qres" hidden></ul>
+    <div class="chips" id="recent"></div>
+    <div id="cur" hidden style="margin-top:16px">
+      <div class="big">
+        <div>
+          <div class="sel" id="curName"></div>
+          <div class="hint" id="curInfo"></div>
+          <label for="w" style="margin-top:12px">Poids dans l'assiette (g)</label>
+          <input id="w" type="number" inputmode="decimal" min="0" placeholder="ex. 150">
+          <label class="follow" id="followL" hidden><input type="checkbox" id="follow" checked> Suivre la balance</label>
+          <div class="chips" id="portions"></div>
+        </div>
+        <div class="res" aria-live="polite"><b id="curG">0</b><span>g de glucides</span></div>
+      </div>
+      <button class="btn wide" id="add">Ajouter au repas</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Repas en cours</h2>
+    <ul class="list l3" id="meal"></ul>
+    <div class="tot"><span>Total du repas</span><b id="mealT">0 g</b></div>
+    <div class="row">
+      <div><label for="mtype">Moment</label>
+        <select id="mtype"><option>Petit-déjeuner</option><option>Déjeuner</option><option>Goûter</option><option>Dîner</option><option>Collation</option></select></div>
+      <button class="btn" id="saveMeal">Enregistrer dans le journal</button>
+    </div>
+  </div>
+  <p class="warn">Valeurs moyennes indicatives, proches de la table Ciqual (ANSES) : à vérifier. Pour un produit emballé, l'étiquette fait foi. La dose d'insuline se calcule avec les ratios donnés par l'équipe de diabétologie.</p>
+</section>
+
+<style>
+.gear{display:grid;gap:14px}
+.gi{background:var(--soft);border-radius:18px;padding:16px 18px}
+.gh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.cd{font:600 30px/1.1 Fredoka,sans-serif;color:var(--main)}.cd.late{color:var(--bad)}
+.bar{height:10px;border-radius:99px;background:var(--bg);overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:var(--main);border-radius:99px}
+.bar i.late{background:var(--bad)}
+.chg{display:grid;gap:10px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;display:flex;align-items:center}
+.sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.sites button{background:var(--bg);border:1.5px solid var(--line);font-weight:600;min-height:44px}
+.sites button[aria-pressed=true]{background:var(--main);color:var(--onmain);border-color:var(--main)}
+.sites button.sug{border-color:var(--ok)}
+</style>
+<section id="materiel" hidden>
+  <div class="gear" id="gear"></div>
+  <div class="card" style="margin-top:16px">
+    <h2>Ajouter un élément à suivre</h2>
+    <div class="row" style="margin-top:10px">
+      <div style="flex:2 1 200px"><label for="gN">Nom</label><input id="gN" placeholder="ex. Piles de la pompe"></div>
+      <div><label for="gD">À changer tous les (jours)</label><input id="gD" type="number" inputmode="decimal" min="0.5" step="0.5"></div>
+    </div>
+    <button class="btn wide" id="gAdd">Ajouter</button>
+  </div>
+  <h2 style="margin:8px 0">Derniers changements</h2>
+  <ul class="list l3" id="hist"></ul>
+</section>
+
+<style>
+.blist{display:grid;gap:8px}
+.bi{display:grid;grid-template-columns:60px minmax(0,1fr) 88px 88px 104px 44px;gap:10px;align-items:center;background:var(--soft);border-radius:16px;padding:8px 10px;border:2px solid transparent}
+.bi.fixed{border-color:var(--sun)}.bi.mine{border-color:var(--main)}
+.bi .e{font-size:40px;line-height:1;text-align:center}
+.bi .emo,.emo{font-size:26px;padding:4px;text-align:center}
+.bi b{display:block;line-height:1.25}.bi small{display:block;color:var(--mut);font-size:13px}
+.bi label{font-size:12px;font-weight:700;color:var(--mut);margin:0}
+.bi input[type=number]{min-height:44px;padding:8px;text-align:right}
+.bi .fn label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--ink);min-height:44px;cursor:pointer}.bi .fn input{width:22px;min-height:22px;flex:none}
+.tag{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:1px 8px;background:var(--main);color:var(--onmain);margin-left:6px;vertical-align:2px}
+.tag.nc{background:var(--peach);color:var(--peachInk)}
+@media(max-width:560px){.bi{grid-template-columns:52px repeat(3,minmax(0,1fr)) 44px;row-gap:4px}.bi>.e,.bi>.emo-w{grid-row:span 2}.bi .nm{grid-column:2 / 5}.bi .rs{grid-row:1;grid-column:5}.bi .fc{grid-column:2}.bi .fp{grid-column:3}.bi .fn{grid-column:4 / 6}}
+.day{margin-bottom:18px}.day h3{display:flex;justify-content:space-between;font-size:19px;margin-bottom:6px}
+.jr small{display:block;color:var(--mut)}
+.jr .acts{display:flex}
+@media print{header,nav,.alerts,#jTools,.jr button,section:not(#journal){display:none!important}body{background:#fff;color:#000}}
+</style>
+<section id="journal" hidden>
+  <div class="row" id="jTools" style="margin-bottom:14px">
+    <button class="ghost" id="jCsv">Exporter (tableur)</button>
+    <button class="ghost" id="jPrint">Imprimer / PDF</button>
+  </div>
+  <div id="jList"></div>
+  <button class="ghost wide" id="jMore" hidden>Voir les jours précédents</button>
+</section>
+
+<section id="recettes" hidden>
+  <div class="card">
+    <h2>Nouvelle recette</h2>
+    <p class="hint">On saisit les ingrédients une fois, on pèse le plat cuit : l'appli calcule les glucides pour 100 g. Ensuite on pèse juste la part de Louise.</p>
+    <label for="rName">Nom du plat</label>
+    <input id="rName" placeholder="ex. Gratin de pâtes de mamie">
+    <div class="row" style="margin-top:12px">
+      <div style="flex:2 1 200px"><label for="rFood">Ingrédient</label><select id="rFood"></select></div>
+      <div><label for="rW">Poids cru (g)</label><input id="rW" type="number" inputmode="decimal" min="0"></div>
+      <button class="ghost" id="rAdd" style="flex:0 0 auto">Ajouter</button>
+    </div>
+    <ul class="list l3" id="rIng"></ul>
+    <div class="row" style="margin-top:12px">
+      <div><label for="rCooked">Poids du plat cuit (g)</label><input id="rCooked" type="number" inputmode="decimal" min="0" placeholder="on pèse le plat entier"></div>
+      <div class="res" style="text-align:left"><b id="rPer" style="font-size:40px">–</b><span>g de glucides / 100 g</span></div>
+    </div>
+    <p class="hint" id="rTot"></p>
+    <button class="btn wide" id="rSave">Enregistrer la recette</button>
+  </div>
+  <h2 style="margin:8px 0">Recettes enregistrées</h2>
+  <ul class="list l3" id="rList"></ul>
+</section>
+
+<section id="aliments" hidden>
+  <div class="card">
+    <h2>Ajouter un aliment</h2>
+    <p class="hint">Recopie la ligne « Glucides » de l'étiquette (pour 100 g). Tes aliments passent en premier dans la recherche et entrent dans les jeux de Louise.</p>
+    <div class="row">
+      <div style="flex:0 0 96px"><label for="aE">Dessin</label><select id="aE" class="emo"></select></div>
+      <div style="flex:3 1 200px"><label for="aName">Nom</label><input id="aName" placeholder="ex. Céréales chocolat marque X"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div><label for="aC">Glucides pour 100 g</label><input id="aC" type="number" inputmode="decimal" min="0" max="100"></div>
+      <div><label for="aP">Portion habituelle (g)</label><input id="aP" type="number" inputmode="decimal" min="0" placeholder="facultatif"></div>
+    </div>
+    <label class="follow" style="margin-top:12px"><input type="checkbox" id="aNc"> Ne compte pas dans les glucides (noté dans le repas à 0 g)</label>
+    <button class="btn wide" id="aSave">Ajouter</button>
+  </div>
+  <h2 style="margin:22px 0 4px">Tous les aliments</h2>
+  <p class="hint">Tes aliments d'abord, puis les aliments de base (valeurs moyennes proches de la table Ciqual, ANSES). Chaque modification est enregistrée tout de suite et utilisée partout. « Ne compte pas » : l'aliment est noté dans le repas mais compte 0 g. ↺ remet la valeur d'origine.</p>
+  <div class="row" style="margin:8px 0 10px"><div style="flex:2 1 200px"><label for="bQ">Filtrer</label><input id="bQ" type="search" placeholder="ex. pain, fruit…" autocomplete="off"></div>
+    <div><label for="bF">Afficher</label><select id="bF"><option value="all">Tous</option><option value="mine">Mes aliments</option><option value="fixed">Corrigés</option><option value="nc">Ne comptent pas</option></select></div></div>
+  <div class="blist" id="bList"></div>
+</section>
+
+<section id="reglages" hidden>
+  <div class="card" id="accCard">
+    <h2>Compte et partage</h2>
+    <div id="acc" style="margin-top:8px"></div>
+    <p class="hint" id="accMsg" aria-live="polite"></p>
+  </div>
+  <div class="card">
+    <h2>Enfant</h2>
+    <div class="row" style="margin-top:10px">
+      <div><label for="pName">Prénom</label><input id="pName" maxlength="30"></div>
+      <div><label for="pBead">1 bille = (g de glucides)</label><input id="pBead" type="number" inputmode="decimal" min="1" max="50"></div>
+    </div>
+    <button class="btn wide" id="pSave">Enregistrer</button>
+  </div>
+  <div class="card">
+    <h2>Code parent</h2>
+    <p class="hint">Demandé pour quitter le mode enfant. Code par défaut : 1234.</p>
+    <div class="row" style="margin-top:10px">
+      <div><label for="pinOld">Code actuel</label><input id="pinOld" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+      <div><label for="pinNew">Nouveau code (4 chiffres)</label><input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+    </div>
+    <button class="btn wide" id="pinSave">Changer le code</button>
+    <p class="hint" id="pinMsg"></p>
+  </div>
+  <div class="card">
+    <h2>Rappels</h2>
+    <p class="hint">Les alertes s'affichent en haut de l'appli. Pour être prévenu même appli fermée, utilise « Ajouter à l'agenda » sur chaque élément de la pompe.</p>
+    <button class="ghost wide" id="nOn">Activer les notifications quand l'appli est ouverte</button>
+  </div>
+  <div class="card">
+    <h2>Sauvegarde</h2>
+    <p class="hint" id="bInfo"></p>
+    <p style="font-weight:700;margin:6px 0 10px" id="bLast"></p>
+    <div class="row"><button class="btn" id="bExp">Exporter toutes les données</button>
+      <label class="ghost" style="display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;cursor:pointer;margin:0">Restaurer une sauvegarde<input type="file" id="bImp" accept=".json,application/json" hidden></label></div>
+    <p class="hint" id="bMsg"></p>
+  </div>
+  <div class="card" id="adminCard" hidden>
+    <h2>Administration</h2>
+    <p class="hint">Visible seulement par le créateur du carnet familial.</p>
+    <div id="adminInfo"></div>
+  </div>
+  <p class="hint" style="text-align:center">Version de l'appli : <b id="appVer"></b></p>
+  <div class="card">
+    <h2>Balance</h2>
+    <p class="hint">Modèles reconnus : balances Bluetooth au format standard « Weight Scale » et balances compatibles Decent (expérimental). Si la balance n'est pas reconnue : connecte-la, pose puis retire un objet dessus, et copie les infos techniques ci-dessous. Elles permettent d'ajouter son modèle.</p>
+    <p class="hint" id="sDiag" style="overflow-wrap:anywhere;white-space:pre-line">Aucune balance essayée pour l'instant.</p>
+    <button class="ghost" id="sCopy" hidden>Copier les infos techniques</button>
+  </div>
+</section>
+
+<style>
+#kid{text-align:center}
+.kmenu{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0 18px}
+.kmenu button{background:var(--soft);border-radius:22px;padding:18px 10px;font:600 20px/1.2 Fredoka,sans-serif;display:flex;flex-direction:column;align-items:center;gap:8px}
+.kmenu button[aria-pressed=true]{background:var(--sun);color:#3a2a00}
+.kmenu .e{font-size:44px;line-height:1}
+.q{font:600 clamp(24px,6vw,32px)/1.15 Fredoka,sans-serif;margin:4px 0 16px}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.plate{background:var(--soft);border:3px solid transparent;border-radius:24px;padding:16px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 19px/1.2 Fredoka,sans-serif;transition:transform .2s}
+.plate .e{font-size:clamp(64px,18vw,96px);line-height:1}
+.plate.ok{border-color:var(--ok)}.plate.no{opacity:.7}
+.plate:active{transform:scale(.97)}
+.beads{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;min-height:24px;max-width:190px}
+.beads i{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c2,var(--sun) 45%,#e0a800);box-shadow:0 2px 0 rgb(0 0 0 / .15);animation:pop .35s both}
+@keyframes pop{from{transform:scale(0)}}
+.solo{display:flex;flex-direction:column;align-items:center;gap:6px;font:600 22px Fredoka,sans-serif;margin-bottom:16px}.solo .e{font-size:110px;line-height:1}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.opts button{background:var(--soft);border:3px solid transparent;border-radius:20px;padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 22px Fredoka,sans-serif}
+.opts button.ok{border-color:var(--ok)}.opts button.no{opacity:.6}
+.fb{font:600 26px Fredoka,sans-serif;min-height:40px;margin:16px 0 8px}
+.stars{font:600 20px Fredoka,sans-serif;color:var(--main)}
+.lrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.last{background:var(--soft);border-radius:18px;padding:12px;margin-top:22px}
+.gate{position:fixed;inset:auto 0 0 0;background:var(--bg);border-top:3px solid var(--main);border-radius:22px 22px 0 0;padding:20px max(4vw,16px) 28px;box-shadow:0 -10px 30px rgb(0 0 0 / .2);z-index:10;max-width:760px;margin:auto;text-align:left}
+.gate[hidden]{display:none}
+</style>
+<section id="kid" hidden>
+  <div class="stars" id="stars">★ 0</div>
+  <div class="kmenu">
+    <button id="g1" aria-pressed="true"><span class="e" aria-hidden="true">⚖️</span>Laquelle en a le plus ?</button>
+    <button id="g2" aria-pressed="false"><span class="e" aria-hidden="true">🟡</span>Combien de billes ?</button>
+  </div>
+  <div id="game"></div>
+  <div class="fb" id="fb" aria-live="polite"></div>
+  <p class="hint" id="legend"></p>
+  <div class="lrow"><button class="ghost" id="say" hidden>Écouter</button><button class="btn" id="next">Encore !</button></div>
+  <div class="last" id="lastMeal" hidden></div>
+  <div class="gate" id="gate" hidden>
+    <h2>Accès parents</h2>
+    <label for="gA" id="gQ" style="font-size:18px;margin:10px 0"></label>
+    <input id="gA" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:28px;letter-spacing:.5em;text-align:center;max-width:220px">
+    <div class="lrow"><button class="ghost" id="gNo">Annuler</button><button class="btn" id="gOk">Valider</button></div>
+    <p class="hint" id="gMsg"></p>
+  </div>
+</section>
+</main>
+
+<script>
+{
+// [nom, glucides/100 g, portion habituelle (g), dessin, portion dite à l'enfant]
+const NC_DEFAULT=new Set(["Viande ou poisson","Œuf","Jambon","Fromage","Beurre","Salade verte"]);
+const BASE=[
+["Pâtes cuites",30,150,"🍝","une assiette de pâtes"],["Riz cuit",28,150,"🍚","une assiette de riz"],["Semoule cuite",24,150,"🥣","une assiette de semoule"],
+["Pommes de terre vapeur",17,150,"🥔","des pommes de terre"],["Purée de pommes de terre",13,150,"🥔","de la purée"],["Frites",33,100,"🍟","des frites"],
+["Lentilles cuites",13,150,"🫘","des lentilles"],["Pois chiches cuits",16,100,"🫘","des pois chiches"],["Haricots rouges cuits",14,100,"🫘","des haricots rouges"],
+["Quinoa cuit",20,150,"🍚","du quinoa"],["Maïs doux",15,80,"🌽","du maïs"],["Petits pois cuits",9,100,"🫛","des petits pois"],
+["Baguette",56,40,"🥖","un morceau de baguette"],["Pain de mie (1 tranche ≈ 25 g)",47,25,"🍞","une tranche de pain de mie"],["Pain complet",43,40,"🍞","du pain complet"],
+["Biscotte (1 ≈ 10 g)",72,10,"🍞","une biscotte"],["Corn flakes",84,30,"🥣","un bol de corn flakes"],["Céréales au chocolat",78,30,"🥣","un bol de céréales"],
+["Flocons d'avoine",58,30,"🥣","des flocons d'avoine"],["Croissant",44,45,"🥐","un croissant"],["Pain au chocolat",46,60,"🥐","un pain au chocolat"],
+["Brioche",52,40,"🍞","de la brioche"],["Crêpe nature",29,60,"🥞","une crêpe"],["Quatre-quarts",48,40,"🍰","une part de gâteau"],
+["Biscuit sec, petit-beurre (1 ≈ 8 g)",74,8,"🍪","un petit biscuit"],["Pizza",28,150,"🍕","de la pizza"],
+["Compote sans sucre ajouté",13,100,"🍎","une compote"],["Compote sucrée",19,100,"🍎","une compote sucrée"],
+["Yaourt nature",5,125,"🥛","un yaourt nature"],["Yaourt aux fruits sucré",14,125,"🥛","un yaourt aux fruits"],["Fromage blanc nature",4,100,"🥛","du fromage blanc"],
+["Petit-suisse nature",4,60,"🥛","des petits-suisses"],["Lait demi-écrémé",5,200,"🥛","un verre de lait"],["Lait chocolaté",10,200,"🥛","un lait chocolaté"],
+["Crème dessert chocolat",21,125,"🍮","une crème au chocolat"],["Glace vanille",24,60,"🍦","une glace"],
+["Pomme",11,150,"🍎","une pomme"],["Banane",20,120,"🍌","une banane"],["Poire",11,150,"🍐","une poire"],["Orange",8,150,"🍊","une orange"],
+["Clémentine",9,70,"🍊","une clémentine"],["Raisin",16,100,"🍇","une grappe de raisin"],["Fraises",6,150,"🍓","des fraises"],["Kiwi",11,80,"🥝","un kiwi"],
+["Melon",7,150,"🍈","du melon"],["Pastèque",7,200,"🍉","de la pastèque"],["Abricot",9,40,"🍑","un abricot"],["Pêche",9,150,"🍑","une pêche"],
+["Mangue",13,100,"🥭","de la mangue"],["Ananas",11,100,"🍍","de l'ananas"],["Cerises",14,100,"🍒","des cerises"],["Raisins secs",64,20,"🍇","des raisins secs"],
+["Carottes cuites",6,100,"🥕","des carottes"],["Tomate",3,100,"🍅","une tomate"],["Haricots verts cuits",4,100,"🫛","des haricots verts"],
+["Courgette cuite",2,100,"🥒","de la courgette"],["Brocoli cuit",2,100,"🥦","du brocoli"],["Concombre",2,80,"🥒","du concombre"],["Salade verte",1,30,"🥬","de la salade"],
+["Betterave cuite",8,80,"🥗","de la betterave"],["Soupe de légumes",4,250,"🍲","un bol de soupe"],
+["Chocolat au lait",56,20,"🍫","du chocolat"],["Pâte à tartiner",57,15,"🍫","de la pâte à tartiner"],["Confiture",60,20,"🍯","de la confiture"],
+["Miel",80,10,"🍯","du miel"],["Sucre (1 morceau ≈ 5 g)",100,5,"🍬","un morceau de sucre"],["Bonbons gélifiés",77,20,"🍬","des bonbons"],
+["Jus d'orange",9,200,"🧃","un verre de jus d'orange"],["Soda sucré",11,250,"🥤","une canette de soda"],["Chips",50,30,"🥔","des chips"],["Ketchup",25,15,"🍅","du ketchup"],
+["Viande ou poisson",0,100,"🍗","de la viande"],["Œuf",1,50,"🥚","un œuf"],["Jambon",1,40,"🍖","du jambon"],["Fromage",0,30,"🧀","du fromage"],["Beurre",1,10,"🧈","du beurre"]
+].map(([n,c,p,e,l],i)=>({id:"b"+i,n,c,p,e,l,src:"base",nc:NC_DEFAULT.has(n)}));
+const EMOJIS=["🍽️","🍎","🍌","🍇","🍓","🍊","🍐","🍑","🥝","🍍","🥭","🍒","🍉","🍈","🥕","🥔","🌽","🥦","🥒","🍅","🥬","🫛","🫘","🍝","🍚","🥣","🍞","🥖","🥐","🥞","🧇","🍕","🍔","🌭","🌮","🥪","🍟","🍗","🍖","🐟","🥚","🧀","🧈","🥛","🍮","🍦","🍰","🧁","🍪","🍫","🍬","🍯","🧃","🥤","🍲","🥗"];
+
+const DAY=86400000;
+const GEAR_DEFAULT=[
+ {id:"g-cath",n:"Cathéter / site de pose",days:3,last:null,stock:null,min:3,sites:true},
+ {id:"g-res",n:"Réservoir / cartouche",days:3,last:null,stock:null,min:3,sites:false},
+ {id:"g-cgm",n:"Capteur de glucose",days:10,last:null,stock:null,min:1,sites:true}];
+const SITES=["Ventre gauche","Ventre droit","Bras gauche","Bras droit","Fesse gauche","Fesse droite","Cuisse gauche","Cuisse droite"];
+const COLS=["aliments","recettes","repas","materiel","changes","prefs","corrections"];
+
+const S={aliments:[],recettes:[],repas:[],materiel:[],changes:[],prefs:[],corrections:[]};
+const baseEff=()=>BASE.map(f=>{const o=S.corrections.find(x=>x.id===f.id);return o?{...f,c:+o.c>=0?+o.c:f.c,p:+o.p>0?+o.p:f.p,nc:o.nc!=null?!!o.nc:f.nc,fixed:true}:f});
+const mineEff=()=>S.aliments.map(a=>({id:a.id,n:String(a.n),c:+a.c||0,p:+a.p||0,e:EMOJIS.includes(a.e)?a.e:"🍽️",l:String(a.n).toLowerCase(),nc:!!a.nc,src:"mine"}));
+let db=null,meal=[],cur=null,ing=[],tts=null,mode="parent",tab="repas",days=14,openChg=null,chgSite=null,game=1,round=null,manualW=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r1=x=>Math.round(x*10)/10;
+const fmt=x=>String(r1(x)).replace(".",",");
+const num=v=>{const x=parseFloat(String(v).replace(",","."));return isFinite(x)&&x>=0?x:NaN};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const p2=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+const hm=d=>p2(d.getHours())+":"+p2(d.getMinutes());
+const localInput=d=>ymd(d)+"T"+hm(d);
+const dateFr=ms=>new Date(ms).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.find(p=>p.id==="main")||{});
+const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
+let fb=null,fam=null,famInfo=null;
+const LS="glucides-louise-v2";
+const APP_VERSION="1.1.0";
+function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
+function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
+
+async function put(col,obj){
+  obj=JSON.parse(JSON.stringify(obj));
+  if(db&&db.fire){db.collection(col).doc(obj.id).set(obj).catch(()=>{$("sync").textContent="Enregistrement refusé par le carnet familial."});return true}
+  if(db){try{await db.collection(col).doc(obj.id).set(obj);return true}catch(e){$("sync").textContent=e&&e.code==="quota_exceeded"?"Stockage plein : supprime d'anciens repas.":"Enregistrement impossible pour l'instant.";return false}}
+  const L=S[col],i=L.findIndex(x=>x.id===obj.id);if(i>=0)L[i]=obj;else L.push(obj);saveLocal();renderAll();return true;
+}
+async function del(col,id){
+  if(db&&db.fire){db.collection(col).doc(id).delete().catch(()=>{$("sync").textContent="Suppression refusée par le carnet familial."});return}
+  if(db){try{await db.collection(col).doc(id).delete()}catch(e){$("sync").textContent="Suppression impossible pour l'instant."}return}
+  S[col]=S[col].filter(x=>x.id!==id);saveLocal();renderAll();
+}
+function download(name,text,type){try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){}}
+
+/* ================= Balance Bluetooth ================= */
+// Pour ajouter un modèle : un service, une caractéristique qui envoie le poids, et une fonction qui renvoie des grammes (ou null).
+const U=x=>typeof x==="number"?"0000"+x.toString(16).padStart(4,"0")+"-0000-1000-8000-00805f9b34fb":x;
+const SCALES=[
+ {name:"Balance standard (Weight Scale)",svc:U(0x181d),chr:U(0x2a9d),parse:v=>{if(v.byteLength<3)return null;const raw=v.getUint16(1,true);return v.getUint8(0)&1?raw*0.01*453.592:raw*5}},
+ // Decent : la balance n'envoie rien tant qu'on ne lui a pas écrit une commande (ici « LED allumée »), cf. decentespresso.com/decentscale_api
+ {name:"Balance Decent / Half Decent",svc:U(0xfff0),chr:U(0xfff4),init:{chr:U(0x36f5),bytes:[0x03,0x0a,0x01,0x01,0x00,0x01,0x08]},parse:v=>v.byteLength>=4&&v.getUint8(0)===0x03&&(v.getUint8(1)===0xce||v.getUint8(1)===0xca)?v.getInt16(2,false)/10:null}
+];
+// Services souvent utilisés par les balances de cuisine : demandés pour que le diagnostic puisse les voir.
+const PROBE=[0x181d,0x181b,0x180a,0x180f,0xfff0,0xffe0,0xffb0,0xffd0,0xfee7,0xffa0,0xfeb3,0x1910].map(U);
+const sc={dev:null,known:null,raw:null,tare:0,diag:[],chs:[],seen:0};
+const scaleW=()=>sc.raw==null?null:Math.max(0,r1(sc.raw-sc.tare));
+const hex=v=>Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength),b=>b.toString(16).padStart(2,"0")).join(" ");
+const short=u=>/^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/.test(u)?"0x"+u.slice(4,8):u;
+const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,r)=>setTimeout(()=>r(Object.assign(new Error("délai"),{name:"TimeoutError"})),ms))]);
+function scaleUI(){
+  const live=sc.raw!=null,conn=!!(sc.dev&&sc.dev.gatt&&sc.dev.gatt.connected);
+  $("sDot").classList.toggle("on",conn);$("sW").hidden=$("sTare").hidden=!live||!conn;
+  $("sW").textContent=fmt(scaleW()??0)+" g";
+  $("sConn").textContent=conn?"Déconnecter":sc.dev&&sc.known?"Reconnecter":"Connecter la balance";
+  $("followL").hidden=!live||!conn;
+}
+function onWeight(g){sc.raw=r1(g);scaleUI();if(cur&&$("follow").checked&&!manualW){$("w").value=scaleW();calc()}}
+function renderDiag(){$("sDiag").textContent=sc.diag.length?sc.diag.join("\n"):"Aucune balance essayée pour l'instant.";$("sCopy").hidden=!sc.diag.length}
+async function attach(dev){
+  $("sName").textContent="Connexion à "+(dev.name||"la balance")+"…";
+  const srv=await withTimeout(dev.gatt.connect(),15000);
+  let ok=null;sc.chs=[];
+  for(const s of SCALES){try{const sv=await srv.getPrimaryService(s.svc);const ch=await sv.getCharacteristic(s.chr);
+    ch.addEventListener("characteristicvaluechanged",ev=>{const g=s.parse(ev.target.value);sc.seen++;if(g!=null&&isFinite(g))onWeight(g)});
+    await ch.startNotifications();if(s.init){try{const w=await sv.getCharacteristic(s.init.chr);await w.writeValue(new Uint8Array(s.init.bytes))}catch(err){}}ok=s;sc.chs.push(ch);break}catch(err){}}
+  return {srv,ok};
+}
+async function diagnose(dev,srv){
+  const out=["Balance : « "+(dev.name||"sans nom")+" »"];
+  let svcs=[];try{svcs=await srv.getPrimaryServices()}catch(e){}
+  if(!svcs.length)out.push("Aucun service lisible.");
+  for(const sv of svcs){let chs=[];try{chs=await sv.getCharacteristics()}catch(e){}
+    out.push("Service "+short(sv.uuid)+" : "+(chs.map(c=>{const pr=c.properties,f=[pr.notify&&"notify",pr.indicate&&"indicate",pr.write&&"write",pr.writeWithoutResponse&&"writeNR",pr.read&&"read"].filter(Boolean).join("/");return short(c.uuid)+"("+f+")"}).join(", ")||"rien"));
+    for(const c of chs)if(c.properties.notify||c.properties.indicate){try{c.addEventListener("characteristicvaluechanged",ev=>{const line="Données "+short(c.uuid)+" : "+hex(ev.target.value);const i=sc.diag.findIndex(x=>x.startsWith("Données "+short(c.uuid)));if(i>=0)sc.diag[i]=line;else sc.diag.push(line);renderDiag()});await c.startNotifications()}catch(e){}}}
+  return out;
+}
+async function connectScale(){
+  if(sc.dev&&sc.dev.gatt.connected){sc.manualOff=true;try{sc.dev.gatt.disconnect()}catch(e){}return}
+  if(!navigator.bluetooth){$("sName").textContent="Bluetooth indisponible ici : ouvre l'appli installée, dans Chrome sur Android.";return}
+  try{if(navigator.bluetooth.getAvailability&&!(await navigator.bluetooth.getAvailability())){$("sName").textContent="Active le Bluetooth du téléphone, puis réessaie.";return}}catch(e){}
+  let dev=sc.dev&&sc.known?sc.dev:null;
+  try{
+    if(!dev)dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[...new Set([...SCALES.map(s=>s.svc),...PROBE])]});
+    sc.manualOff=false;
+    if(!dev._glu){dev._glu=1;dev.addEventListener("gattserverdisconnected",()=>{sc.raw=null;$("sName").textContent=sc.manualOff?"Balance déconnectée":"Connexion perdue : touche « Reconnecter ».";scaleUI()})}
+    const {srv,ok}=await attach(dev);
+    if(!ok){sc.diag=await diagnose(dev,srv);renderDiag();sc.dev=dev;sc.known=null;
+      $("sName").textContent="Balance « "+(dev.name||"?")+" » non reconnue. Saisis le poids à la main ; infos techniques dans Réglages.";
+      setTimeout(()=>{if(!sc.known){sc.manualOff=true;try{dev.gatt.disconnect()}catch(e){}}},20000);scaleUI();return}
+    sc.dev=dev;sc.known=ok;sc.tare=0;sc.raw=null;sc.diag=["Balance : « "+(dev.name||"sans nom")+" » — reconnue ("+ok.name+")"];renderDiag();
+    $("sName").textContent=(dev.name||ok.name)+" — pose l'assiette";scaleUI();
+    setTimeout(()=>{if(sc.known===ok&&dev.gatt.connected&&sc.raw==null)$("sName").textContent=(dev.name||ok.name)+" — aucune pesée reçue : allume l'écran de la balance."},8000);
+  }catch(e){
+    const n=e&&e.name;
+    $("sName").textContent=n==="NotFoundError"?"Aucune balance choisie.":n==="SecurityError"||n==="NotAllowedError"?"Bluetooth bloqué ici : il ne marche que dans l'appli installée.":n==="TimeoutError"?"La balance ne répond pas : rapproche-la et réessaie.":"Connexion impossible. Balance allumée et Bluetooth activé ?";
+    scaleUI();
+  }
+}
+
+/* ================= Repas ================= */
+function foods(){
+  const mine=mineEff();
+  const rec=S.recettes.map(r=>({id:r.id,n:r.n,c:+r.per||0,p:0,src:"rec"}));
+  return [...mine,...rec,...baseEff()];
+}
+const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+function search(){
+  const q=norm($("q").value.trim()),ul=$("qres");
+  if(!q){ul.hidden=true;return}
+  const rank=f=>{const n=norm(f.n);return (n===q?0:n.startsWith(q)?1:n.split(/[\s,(']+/).some(w=>w.startsWith(q))?2:3)*10+(f.src==="base"?1:0)};
+  const hits=foods().filter(f=>norm(f.n).includes(q)).map(f=>[rank(f),f.n.length,f]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[2]).slice(0,8);
+  ul.hidden=false;
+  ul.innerHTML=hits.length?hits.map(f=>`<li><button class="pick" data-id="${esc(f.id)}"><span>${esc(f.n)}${f.src==="rec"?" · recette":f.src==="mine"?" · mon aliment":""}</span><small>${f.nc?"ne compte pas":fmt(f.c)+" g / 100 g"}</small></button></li>`).join(""):`<li class="empty">Rien trouvé. Ajoute-le dans « Aliments ».</li>`;
+}
+function renderRecent(){const F=foods();$("recent").innerHTML=recent.map(id=>F.find(f=>f.id===id)).filter(Boolean).slice(0,6).map(f=>`<button class="ghost" data-id="${esc(f.id)}">${esc(f.n)}</button>`).join("")}
+function choose(id){
+  cur=foods().find(f=>f.id===id);if(!cur)return;manualW=false;
+  $("cur").hidden=false;$("qres").hidden=true;$("q").value="";
+  $("curName").textContent=cur.n;$("curInfo").textContent=cur.nc?"Ne compte pas : noté dans le repas, 0 g de glucides. Le poids est facultatif.":fmt(cur.c)+" g de glucides pour 100 g";$("add").textContent=cur.nc?"Ajouter au repas (ne compte pas)":"Ajouter au repas";
+  const ps=[...new Set([cur.p,50,100,150].filter(x=>x>0))].slice(0,4);
+  $("portions").innerHTML=ps.map(p=>`<button class="ghost" data-p="${p}">${p} g${p===cur.p?" · habituel":""}</button>`).join("");
+  $("w").value=sc.raw!=null&&$("follow").checked?scaleW():(cur.p||"");calc();
+}
+function calc(){const w=num($("w").value);$("curG").textContent=cur&&!cur.nc&&w>0?fmt(cur.c*w/100):"0"}
+function renderMeal(){
+  $("meal").innerHTML=meal.length?meal.map((m,i)=>`<li><span>${esc(m.n)} ${m.w>0?`<span class="hint">${fmt(m.w)} g</span>`:""}</span><span class="num">${m.nc?`<span class="tag nc">ne compte pas</span>`:`<b>${fmt(m.g)} g</b>`}</span><button class="x" data-rm="${i}" aria-label="Retirer">×</button></li>`).join(""):`<li class="empty">Choisis un aliment, pèse-le, ajoute-le.</li>`;
+  $("mealT").textContent=fmt(meal.reduce((s,m)=>s+m.g,0))+" g";
+}
+function guessMoment(){const h=new Date().getHours();return h<10?"Petit-déjeuner":h<15?"Déjeuner":h<18?"Goûter":"Dîner"}
+
+/* ================= Matériel ================= */
+function dur(ms){ms=Math.abs(ms);const d=Math.floor(ms/DAY),h=Math.floor(ms%DAY/3600000),m=Math.floor(ms%3600000/60000);return d?d+" j "+h+" h":h?h+" h "+p2(m):m+" min"}
+function suggestSite(g){const L=S.changes.filter(c=>c.item===g.id&&c.site).sort((a,b)=>b.at-a.at);const used=new Map();for(const c of L)if(!used.has(c.site))used.set(c.site,c.at);
+  return SITES.slice().sort((a,b)=>(used.get(a)||0)-(used.get(b)||0))[0]}
+function renderGear(){
+  const now=Date.now();
+  $("gear").innerHTML=gear().map(g=>{
+    const due=g.last?g.last+g.days*DAY:null,left=due?due-now:null,late=left!=null&&left<0,pct=due?Math.min(100,Math.max(0,(now-g.last)/(g.days*DAY)*100)):0;
+    const lastSite=S.changes.filter(c=>c.item===g.id&&c.site).sort((a,b)=>b.at-a.at)[0];
+    const open=openChg===g.id,sug=g.sites?suggestSite(g):null;
+    return `<div class="gi"><div class="gh"><h3 style="font-size:20px">${esc(g.n)}</h3><span class="hint">tous les ${fmt(g.days)} j</span></div>
+    <div class="cd ${late?"late":""}">${due?(late?"En retard de "+dur(left):"Dans "+dur(left)):"Pas encore renseigné"}</div>
+    <div class="bar"><i class="${late?"late":""}" style="width:${pct}%"></i></div>
+    <div class="hint">${g.last?"Changé "+esc(dateFr(g.last))+(lastSite?" · "+esc(lastSite.site):""):"Appuie sur « Changé » au prochain changement."}${g.stock!=null?" · Stock : <b>"+g.stock+"</b>":""}</div>
+    <div class="row" style="margin-top:10px;align-items:stretch"><button class="btn" data-chg="${esc(g.id)}">${open?"Annuler":"Changé"}</button>${due?`<button class="ghost" data-ics="${esc(g.id)}">Ajouter à l'agenda</button>`:""}</div>
+    ${open?`<div class="chg"><div><label for="cAt">Date et heure du changement</label><input id="cAt" type="datetime-local" value="${localInput(new Date())}"></div>
+      ${g.sites?`<div><label>Site de pose${sug?` <span class="hint">· suggestion : ${esc(sug)}</span>`:""}</label><div class="sites">${SITES.map(s=>`<button data-site="${esc(s)}" aria-pressed="${chgSite===s}" class="${s===sug?"sug":""}">${esc(s)}</button>`).join("")}</div></div>`:""}
+      <button class="btn" data-ok="${esc(g.id)}">Valider le changement${g.stock!=null?" (stock −1)":""}</button></div>`:""}
+    <details><summary>Réglages</summary><div class="row"><div><label>Tous les (jours)</label><input type="number" inputmode="decimal" min="0.5" step="0.5" data-f="days" data-g="${esc(g.id)}" value="${g.days}"></div>
+      <div><label>Stock restant</label><input type="number" inputmode="numeric" min="0" data-f="stock" data-g="${esc(g.id)}" value="${g.stock??""}" placeholder="non suivi"></div>
+      <div><label>Alerte si stock ≤</label><input type="number" inputmode="numeric" min="0" data-f="min" data-g="${esc(g.id)}" value="${g.min??""}"></div></div>
+      <div class="row" style="margin-top:10px"><button class="ghost" data-save="${esc(g.id)}">Enregistrer</button><button class="ghost" data-rmg="${esc(g.id)}">Ne plus suivre</button></div></details></div>`;
+  }).join("");
+  const H=S.changes.slice().sort((a,b)=>b.at-a.at).slice(0,15);
+  $("hist").innerHTML=H.length?H.map(c=>`<li><span><b>${esc(c.itemName)}</b>${c.site?" · "+esc(c.site):""}</span><span class="num hint">${esc(dateFr(c.at))}</span><button class="x" data-dc="${esc(c.id)}" aria-label="Supprimer">×</button></li>`).join(""):`<li class="empty">Aucun changement enregistré.</li>`;
+}
+const lastBackup=()=>{try{return +localStorage.getItem(LS+"-backup-"+(fam||"local"))||0}catch(e){return 0}};
+const isOwner=()=>!!(fb&&fb.auth.currentUser&&famInfo&&famInfo.owner===fb.auth.currentUser.uid);
+function backupDue(){if(window.claude)return false;if(db&&db.fire&&!isOwner())return false;if(!S.repas.length&&!S.recettes.length&&!S.aliments.length)return false;return Date.now()-lastBackup()>7*DAY}
+function alerts(){
+  const now=Date.now(),out=[];
+  if(backupDue()){const l=lastBackup();out.push({k:"backup",go:"reglages",t:l?`Sauvegarde : la dernière date de ${Math.floor((now-l)/DAY)} jours`:"Sauvegarde : aucune pour l'instant, pense à exporter les données"})}
+  for(const g of gear()){if(g.last){const left=g.last+g.days*DAY-now;if(left<12*3600000)out.push({k:g.id,t:left<0?`${g.n} : en retard de ${dur(left)}`:`${g.n} : à changer dans ${dur(left)}`})}
+    if(g.stock!=null&&g.min!=null&&g.stock<=g.min)out.push({k:g.id+"-s",t:`${g.n} : plus que ${g.stock} en stock`})}
+  return out;
+}
+const notified=new Set();
+function renderAlerts(){
+  const A=alerts();
+  $("alerts").innerHTML=mode==="parent"?A.map(a=>`<div class="alert"><span>${esc(a.t)}</span><button data-goto="${a.go||"materiel"}">Voir</button></div>`).join(""):"";
+  if(typeof Notification!=="undefined"&&Notification.permission==="granted")for(const a of A)if(a.k!=="backup"&&!notified.has(a.k)){notified.add(a.k);try{navigator.serviceWorker?.ready.then(r=>r.showNotification("Glucides de "+prefs().name,{body:a.t,icon:"icon-192.png",tag:a.k})).catch(()=>{new Notification(a.t)})}catch(e){}}
+}
+function ics(g){
+  const due=new Date(g.last+g.days*DAY),st=d=>d.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+  const t=`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Glucides//FR\r\nBEGIN:VEVENT\r\nUID:${uid()}@glucides\r\nDTSTAMP:${st(new Date())}\r\nDTSTART:${st(due)}\r\nDTEND:${st(new Date(+due+900000))}\r\nSUMMARY:Changer : ${g.n} (${prefs().name})\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Changer : ${g.n}\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
+  download("rappel-"+g.id+".ics",t,"text/calendar");
+}
+
+/* ================= Journal ================= */
+function renderJournal(){
+  const byDay={};for(const m of S.repas)(byDay[m.d]=byDay[m.d]||[]).push(m);
+  const keys=Object.keys(byDay).sort().reverse();
+  $("jMore").hidden=keys.length<=days;
+  if(!keys.length){$("jList").innerHTML=`<p class="empty">Les repas enregistrés apparaîtront ici, jour par jour.</p>`;return}
+  $("jList").innerHTML=keys.slice(0,days).map(k=>{
+    const L=byDay[k].sort((a,b)=>(a.at||0)-(b.at||0)),t=L.reduce((s,m)=>s+(+m.total||0),0);
+    const [y,mo,da]=k.split("-").map(Number),lab=new Date(y,mo-1,da).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"});
+    return `<div class="day"><h3><span>${esc(lab)}</span><span>${fmt(t)} g</span></h3><ul class="list l3 jr">${L.map(m=>`<li><span><b>${esc(m.type)}</b> <span class="hint">${esc(m.h)}</span><small>${esc((m.items||[]).map(i=>i.n+(+i.w>0?" "+fmt(+i.w)+" g":"")+(i.nc?" (ne compte pas)":"")).join(" · "))}</small></span><span class="num"><b>${fmt(+m.total||0)} g</b></span><span class="acts"><button class="x" data-again="${esc(m.id)}" aria-label="Refaire ce repas" title="Refaire ce repas">↻</button><button class="x" data-dj="${esc(m.id)}" aria-label="Supprimer">×</button></span></li>`).join("")}</ul></div>`;
+  }).join("");
+}
+function csv(){
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"',rows=[["Date","Heure","Moment","Aliment","Poids (g)","Glucides (g)","Compté","Total repas (g)"]];
+  for(const m of S.repas.slice().sort((a,b)=>(a.at||0)-(b.at||0)))for(const i of m.items||[])rows.push([m.d,m.h,m.type,i.n,String(i.w).replace(".",","),String(i.g).replace(".",","),i.nc?"Non":"Oui",String(m.total).replace(".",",")]);
+  download("journal-glucides.csv","﻿"+rows.map(r=>r.map(q).join(";")).join("\r\n"),"text/csv");
+}
+
+/* ================= Recettes / Aliments ================= */
+function fillSelect(){const sel=$("rFood"),v=sel.value;sel.innerHTML=foods().filter(f=>f.src!=="rec").map(f=>`<option value="${esc(f.id)}">${esc(f.n)} (${fmt(f.c)} g/100 g)</option>`).join("");if(v)sel.value=v}
+function renderIng(){
+  $("rIng").innerHTML=ing.length?ing.map((x,i)=>`<li><span>${esc(x.n)} <span class="hint">${fmt(x.w)} g</span></span><span class="num">${fmt(x.g)} g</span><button class="x" data-ri="${i}" aria-label="Retirer">×</button></li>`).join(""):`<li class="empty">Aucun ingrédient pour l'instant.</li>`;
+  const tot=ing.reduce((s,x)=>s+x.g,0),ck=num($("rCooked").value);
+  $("rPer").textContent=tot&&ck>0?fmt(tot/ck*100):"–";$("rTot").textContent=ing.length?`Glucides dans tout le plat : ${fmt(tot)} g`:"";
+}
+function renderRec(){$("rList").innerHTML=S.recettes.length?S.recettes.slice().sort((a,b)=>String(a.n).localeCompare(b.n)).map(r=>`<li><span><b>${esc(r.n)}</b><br><span class="hint">${esc((r.items||[]).map(i=>i.n).join(", "))}</span></span><span class="num"><b>${fmt(+r.per||0)} g</b><br><span class="hint">/ 100 g</span></span><button class="x" data-dr="${esc(r.id)}" aria-label="Supprimer">×</button></li>`).join(""):`<li class="empty">Pas encore de recette.</li>`}
+function fillEmo(){const s=$("aE");if(!s.options.length)s.innerHTML=EMOJIS.map(x=>`<option>${x}</option>`).join("")}
+
+/* ================= Mode Louise ================= */
+const bead=()=>prefs().bead||10;
+const nb=g=>Math.round(g/bead());
+const beads=n=>n?Array.from({length:n},(_,i)=>`<i style="animation-delay:${i*60}ms"></i>`).join(""):`<span class="hint">presque rien</span>`;
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const synth=typeof speechSynthesis!=="undefined"?speechSynthesis:null;
+function speak(t){if(!t)return;if(tts){tts.speak(t,{language:"fr"}).catch(()=>{});return}
+  if(synth){try{synth.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";u.rate=0.95;synth.speak(u)}catch(e){}}}
+function newRound(){
+  $("fb").textContent="";$("legend").textContent="1 bille jaune = "+bead()+" g de glucides";
+  if(game===1){let a,b,n=0;do{const B=[...baseEff(),...mineEff().filter(f=>f.p>0)];a=rnd(B);b=rnd(B);n++}while((a===b||Math.abs(nb(a.c*a.p/100)-nb(b.c*b.p/100))<1)&&n<300);
+    round={a,b,done:false};$("game").innerHTML=`<div class="q">Laquelle a le plus de glucides ?</div><div class="duel">${[a,b].map((f,i)=>`<button class="plate" data-k="${i}"><span class="e" aria-hidden="true">${f.e}</span><span>${esc(f.l)}</span><span class="beads"></span></button>`).join("")}</div>`}
+  else{const P=[...baseEff(),...mineEff().filter(f=>f.p>0)].filter(f=>{const k=nb(f.c*f.p/100);return k>=1&&k<=8});const f=rnd(P),k=nb(f.c*f.p/100);
+    const o=new Set([k]);while(o.size<3){const v=k+rnd([-3,-2,-1,1,2,3]);if(v>=0)o.add(v)}const opts=[...o].sort((x,y)=>x-y);
+    round={f,k,opts,done:false};$("game").innerHTML=`<div class="q">Combien de billes dans ${esc(f.l)} ?</div><div class="solo"><span class="e" aria-hidden="true">${f.e}</span></div><div class="opts">${opts.map(v=>`<button data-v="${v}"><span class="beads">${beads(v)}</span>${v}</button>`).join("")}</div>`}
+}
+async function addStar(){const p=prefs();p.stars=(p.stars||0)+1;$("stars").textContent="★ "+p.stars;await put("prefs",p)}
+function answer(el){
+  if(!round||round.done)return;
+  if(game===1&&el.dataset.k!=null){round.done=true;const ga=round.a.c*round.a.p/100,gb=round.b.c*round.b.p/100,win=ga>gb?0:1,k=+el.dataset.k;
+    [...$("game").querySelectorAll(".plate")].forEach((b,i)=>{b.querySelector(".beads").innerHTML=beads(nb(i?gb:ga));b.classList.add(i===win?"ok":"no")});
+    const f=win?round.b:round.a,good=k===win;$("fb").textContent=good?"Bravo "+prefs().name+" !":"Presque !";
+    speak(good?"Bravo ! "+cap(f.l)+" a plus de glucides.":"Presque ! C'est "+f.l+" qui a le plus de glucides.");if(good)addStar()}
+  if(game===2&&el.dataset.v!=null){round.done=true;const v=+el.dataset.v,good=v===round.k;
+    [...$("game").querySelectorAll(".opts button")].forEach(b=>b.classList.add(+b.dataset.v===round.k?"ok":"no"));
+    const bl=round.k+(round.k>1?" billes":" bille");$("fb").textContent=good?"Bravo "+prefs().name+" !":"C'était "+bl+".";speak(good?"Bravo ! Il y a "+bl+".":"Presque ! Il y avait "+bl+".");if(good)addStar()}
+}
+function renderKid(){
+  const p=prefs();$("stars").textContent="★ "+(p.stars||0);$("mKid").textContent=p.name;
+  $("g1").setAttribute("aria-pressed",game===1);$("g2").setAttribute("aria-pressed",game===2);
+  const m=S.repas.slice().sort((a,b)=>(b.at||0)-(a.at||0))[0];
+  $("lastMeal").hidden=!m;if(m){const k=nb(+m.total||0);$("lastMeal").innerHTML=`<div class="hint">Ton dernier repas (${esc(String(m.type).toLowerCase())})</div><div class="beads" style="max-width:none;margin:8px 0">${beads(k)}</div><b>${k} bille${k>1?"s":""}</b>`}
+}
+
+/* ================= Rendu & navigation ================= */
+function renderPrefs(){const p=prefs();$("title").textContent="Les glucides de "+p.name;document.title="Glucides de "+p.name;$("mKid").textContent=p.name;
+  if(document.activeElement!==$("pName"))$("pName").value=p.name;if(document.activeElement!==$("pBead"))$("pBead").value=p.bead}
+function renderBase(){
+  if($("bList").contains(document.activeElement))return;
+  const q=norm($("bQ").value.trim()),v=$("bF").value;
+  const L=[...mineEff().sort((a,b)=>a.n.localeCompare(b.n)),...baseEff()].filter(f=>(!q||norm(f.n).includes(q))&&(v==="all"||(v==="mine"&&f.src==="mine")||(v==="fixed"&&f.fixed)||(v==="nc"&&f.nc)));
+  $("bList").innerHTML=L.length?L.map(f=>{const mine=f.src==="mine",o=mine?null:BASE.find(b=>b.id===f.id),id=esc(f.id);
+    const info=mine?(f.nc?"Ne compte pas":"≈ "+fmt(f.c*f.p/100)+" g par portion"):f.fixed?"Corrigé · origine "+fmt(o.c)+" g/100 g, portion "+o.p+" g"+(o.nc?", ne compte pas":""):(f.nc?"Ne compte pas":"≈ "+fmt(f.c*f.p/100)+" g par portion");
+    return `<div class="bi${mine?" mine":f.fixed?" fixed":""}" data-id="${id}" data-kind="${mine?"mine":"base"}">
+    ${mine?`<span class="emo-w"><select class="emo" data-f="e" aria-label="Dessin">${EMOJIS.map(x=>`<option${x===f.e?" selected":""}>${x}</option>`).join("")}</select></span>`:`<span class="e" aria-hidden="true">${f.e}</span>`}
+    <span class="nm"><b>${esc(f.n)}${mine?`<span class="tag">mon aliment</span>`:""}</b><small>${esc(info)}</small></span>
+    <span class="fc"><label for="fc-${id}">g / 100 g</label><input id="fc-${id}" type="number" inputmode="decimal" min="0" max="100" step="0.1" data-f="c" value="${f.c}"></span>
+    <span class="fp"><label for="fp-${id}">Portion (g)</label><input id="fp-${id}" type="number" inputmode="decimal" min="0" data-f="p" value="${f.p||""}"></span>
+    <span class="fn"><label><input type="checkbox" data-f="nc"${f.nc?" checked":""}> Ne compte pas</label></span>
+    <span class="rs">${mine?`<button class="x" data-del="${id}" aria-label="Supprimer" title="Supprimer">×</button>`:f.fixed?`<button class="x" data-breset="${id}" aria-label="Remettre la valeur d'origine" title="Valeur d'origine">↺</button>`:""}</span></div>`}).join(""):`<p class="empty">Aucun aliment ne correspond.</p>`;
+}
+function renderAll(){renderBackup();renderPrefs();renderMeal();renderRecent();fillSelect();renderIng();renderRec();fillEmo();renderBase();renderJournal();renderGear();renderAlerts();if(mode==="kid")renderKid()}
+function show(){
+  const parent=mode==="parent";$("tabs").hidden=!parent;
+  $("mParent").setAttribute("aria-pressed",parent);$("mKid").setAttribute("aria-pressed",!parent);
+  for(const s of ["repas","materiel","journal","recettes","aliments","reglages"])$(s).hidden=!parent||tab!==s;
+  $("kid").hidden=parent;for(const b of $("tabs").children)b.setAttribute("aria-selected",b.dataset.t===tab);
+  if(!parent){renderKid();if(!round)newRound()}renderAlerts();
+}
+
+/* ================= Événements ================= */
+const pin=()=>/^\d{4}$/.test(String(prefs().pin||""))?String(prefs().pin):"1234";
+$("mParent").onclick=()=>{if(mode==="parent")return;
+  $("gQ").textContent="Code parent (4 chiffres)";$("gA").value="";$("gMsg").textContent="";$("gate").hidden=false;$("gA").focus()};
+$("gA").oninput=()=>{$("gA").value=$("gA").value.replace(/\D/g,"").slice(0,4);if($("gA").value.length===4)gateOk()};
+const gateOk=()=>{if($("gA").value===pin()){$("gate").hidden=true;mode="parent";show()}else{$("gMsg").textContent="Code incorrect.";$("gA").value="";$("gA").focus()}};
+$("gOk").onclick=gateOk;$("gA").onkeydown=e=>{if(e.key==="Enter")gateOk()};
+$("gNo").onclick=()=>{$("gate").hidden=true};
+$("mKid").onclick=()=>{mode="kid";show()};
+$("tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(b){tab=b.dataset.t;show()}};
+$("alerts").onclick=e=>{const b=e.target.closest("[data-goto]");if(b){tab=b.dataset.goto;show();if(tab==="reglages")$("bExp").scrollIntoView({block:"center"})}};
+$("sConn").onclick=connectScale;
+$("sCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("sDiag").textContent);$("sCopy").textContent="Copié ✓"}catch(e){$("sCopy").textContent="Copie impossible : sélectionne le texte"}setTimeout(()=>$("sCopy").textContent="Copier les infos techniques",2000)};
+$("sTare").onclick=()=>{if(sc.raw!=null){sc.tare=sc.raw;manualW=false;scaleUI();if(cur&&$("follow").checked){$("w").value=0;calc()}}};
+$("q").oninput=search;
+$("qres").onclick=e=>{const b=e.target.closest("[data-id]");if(b)choose(b.dataset.id)};
+$("recent").onclick=e=>{const b=e.target.closest("[data-id]");if(b)choose(b.dataset.id)};
+$("w").oninput=()=>{manualW=true;calc()};
+$("follow").onchange=()=>{manualW=false;if($("follow").checked&&sc.raw!=null){$("w").value=scaleW();calc()}};
+$("portions").onclick=e=>{const b=e.target.closest("[data-p]");if(b){manualW=true;$("w").value=b.dataset.p;calc()}};
+$("add").onclick=()=>{const w=num($("w").value);if(!cur||(!cur.nc&&!(w>0))){$("w").focus();return}
+  meal.push(cur.nc?{n:cur.n,w:w>0?w:0,g:0,nc:true}:{n:cur.n,w,g:r1(cur.c*w/100)});recent=[cur.id,...recent.filter(x=>x!==cur.id)].slice(0,12);try{localStorage.setItem(LS+"-recent",JSON.stringify(recent))}catch(e){}
+  if(sc.raw!=null)sc.tare=sc.raw;cur=null;$("cur").hidden=true;scaleUI();renderMeal();renderRecent()};
+$("meal").onclick=e=>{const b=e.target.closest("[data-rm]");if(b){meal.splice(+b.dataset.rm,1);renderMeal()}};
+$("saveMeal").onclick=async()=>{if(!meal.length)return;const d=new Date();
+  const m={id:uid(),d:ymd(d),h:hm(d),at:d.getTime(),type:$("mtype").value,items:meal.map(x=>x.nc?{n:x.n,w:x.w,g:0,nc:true}:{n:x.n,w:x.w,g:x.g}),total:r1(meal.reduce((s,x)=>s+x.g,0))};
+  if(await put("repas",m)){meal=[];renderMeal();tab="journal";show()}};
+$("gear").onclick=async e=>{
+  const t=e.target.closest("button");if(!t)return;const G=gear(),find=id=>G.find(g=>g.id===id);
+  if(t.dataset.chg){openChg=openChg===t.dataset.chg?null:t.dataset.chg;chgSite=null;renderGear()}
+  else if(t.dataset.site){chgSite=t.dataset.site;renderGear()}
+  else if(t.dataset.ics){const g=find(t.dataset.ics);if(g)ics(g)}
+  else if(t.dataset.ok){const g=find(t.dataset.ok);if(!g)return;const at=new Date($("cAt").value).getTime()||Date.now();
+    const ng={...g,last:at};if(g.stock!=null)ng.stock=Math.max(0,g.stock-1);
+    if(await put("materiel",ng)){await put("changes",{id:uid(),item:g.id,itemName:g.n,at,site:g.sites?chgSite:null});openChg=null;chgSite=null;notified.delete(g.id);renderAll()}}
+  else if(t.dataset.save){const g=find(t.dataset.save);if(!g)return;const get=f=>$("gear").querySelector(`[data-g="${CSS.escape(g.id)}"][data-f="${f}"]`).value;
+    const d=num(get("days")),s=get("stock").trim(),m=num(get("min"));const ng={...g,days:d>0?d:g.days,stock:s===""?null:Math.round(num(s)||0),min:isFinite(m)?Math.round(m):g.min};
+    if(await put("materiel",ng)){notified.delete(g.id);notified.delete(g.id+"-s");renderAll()}}
+  else if(t.dataset.rmg){const g=find(t.dataset.rmg);if(g)await put("materiel",{...g,gone:true})}
+};
+$("gAdd").onclick=async()=>{const n=$("gN").value.trim(),d=num($("gD").value);if(!n){$("gN").focus();return}if(!(d>0)){$("gD").focus();return}
+  if(await put("materiel",{id:"g-"+uid(),n,days:d,last:null,stock:null,min:null,sites:false})){$("gN").value="";$("gD").value=""}};
+$("hist").onclick=e=>{const b=e.target.closest("[data-dc]");if(b)del("changes",b.dataset.dc)};
+$("jList").onclick=e=>{const d=e.target.closest("[data-dj]"),a=e.target.closest("[data-again]");if(d)del("repas",d.dataset.dj);
+  if(a){const m=S.repas.find(x=>x.id===a.dataset.again);if(m){meal=(m.items||[]).map(i=>({n:i.n,w:+i.w||0,g:+i.g||0,nc:!!i.nc}));$("mtype").value=guessMoment();tab="repas";show();renderMeal()}}};
+$("jMore").onclick=()=>{days+=14;renderJournal()};
+$("jCsv").onclick=csv;$("jPrint").onclick=()=>{try{window.print()}catch(e){}};
+$("rAdd").onclick=()=>{const f=foods().find(x=>x.id===$("rFood").value),w=num($("rW").value);if(!f||!(w>0)){$("rW").focus();return}ing.push({n:f.n,w,g:r1(f.c*w/100)});$("rW").value="";renderIng()};
+$("rIng").onclick=e=>{const b=e.target.closest("[data-ri]");if(b){ing.splice(+b.dataset.ri,1);renderIng()}};
+$("rCooked").oninput=renderIng;
+$("rSave").onclick=async()=>{const n=$("rName").value.trim(),ck=num($("rCooked").value),tot=ing.reduce((s,x)=>s+x.g,0);
+  if(!n){$("rName").focus();return}if(!ing.length){$("rW").focus();return}if(!(ck>0)){$("rCooked").focus();return}
+  if(await put("recettes",{id:uid(),n,items:ing,cooked:ck,total:r1(tot),per:r1(tot/ck*100)})){ing=[];$("rName").value="";$("rCooked").value="";renderIng()}};
+$("rList").onclick=e=>{const b=e.target.closest("[data-dr]");if(b)del("recettes",b.dataset.dr)};
+$("aSave").onclick=async()=>{const n=$("aName").value.trim(),c=num($("aC").value),p=num($("aP").value);
+  const nc=$("aNc").checked;if(!n){$("aName").focus();return}if(!nc&&!(c>=0&&c<=100)){$("aC").focus();return}
+  if(await put("aliments",{id:uid(),n,c:c>=0&&c<=100?c:0,p:p>0?p:0,e:$("aE").value,nc})){$("aName").value="";$("aC").value="";$("aP").value="";$("aNc").checked=false;$("aE").selectedIndex=0;$("bQ").value="";renderBase()}};
+$("bQ").oninput=renderBase;$("bF").onchange=renderBase;
+$("bList").addEventListener("change",async e=>{const row=e.target.closest(".bi");if(!row)return;const id=row.dataset.id,g=f=>row.querySelector(`[data-f="${f}"]`);
+  const c=num(g("c").value),pp=num(g("p").value),nc=g("nc").checked;
+  if(row.dataset.kind==="mine"){const a=S.aliments.find(x=>x.id===id);if(!a)return;
+    if(!(c>=0&&c<=100)){g("c").value=a.c;return}
+    await put("aliments",{...a,c:r1(c),p:pp>0?r1(pp):0,nc,e:g("e").value});return}
+  const o=BASE.find(b=>b.id===id);if(!o)return;
+  if(!(c>=0&&c<=100)){g("c").value=o.c;return}if(!(pp>0)){g("p").value=o.p;return}
+  if(c===o.c&&pp===o.p&&nc===o.nc){if(S.corrections.some(x=>x.id===id))await del("corrections",id);row.classList.remove("fixed");return}
+  await put("corrections",{id,c:r1(c),p:r1(pp),nc});row.classList.add("fixed")});
+$("bList").addEventListener("focusout",()=>setTimeout(()=>{if(!$("bList").contains(document.activeElement))renderBase()},300));
+$("bList").onclick=e=>{const r=e.target.closest("[data-breset]"),d=e.target.closest("[data-del]");
+  if(r){document.activeElement?.blur?.();del("corrections",r.dataset.breset).then(renderBase)}
+  if(d){const a=S.aliments.find(x=>x.id===d.dataset.del);if(!a)return;if(d.dataset.sure){document.activeElement?.blur?.();del("aliments",a.id).then(renderBase)}else{d.dataset.sure="1";d.textContent="Supprimer ?";d.style.cssText="font-size:13px;color:var(--bad);min-width:auto";setTimeout(()=>{if(d.isConnected){delete d.dataset.sure;d.textContent="×";d.style.cssText=""}},3000)}}};
+$("pSave").onclick=async()=>{const p=prefs(),n=$("pName").value.trim(),b=num($("pBead").value);p.name=n||"Louise";p.bead=b>=1&&b<=50?b:10;await put("prefs",p);renderPrefs();$("pSave").textContent="Enregistré ✓";setTimeout(()=>$("pSave").textContent="Enregistrer",1500)};
+$("pinSave").onclick=async()=>{const o=$("pinOld").value,n=$("pinNew").value;
+  if(o!==pin()){$("pinMsg").textContent="Le code actuel n'est pas bon.";return}
+  if(!/^\d{4}$/.test(n)){$("pinMsg").textContent="Le nouveau code doit faire exactement 4 chiffres.";return}
+  const p=prefs();p.pin=n;if(await put("prefs",p)){$("pinOld").value="";$("pinNew").value="";$("pinMsg").textContent="Code changé ✓"}};
+$("nOn").onclick=async()=>{if(typeof Notification==="undefined"){$("nOn").textContent="Notifications indisponibles ici";return}
+  try{const r=await Notification.requestPermission();$("nOn").textContent=r==="granted"?"Notifications activées ✓":"Notifications refusées";renderAlerts()}catch(e){$("nOn").textContent="Notifications indisponibles ici"}};
+async function exportAll(){
+  if(window.claude){$("bMsg").textContent="L'export de fichier ne marche pas dans cet aperçu : utilise l'appli installée.";return}
+  const meta={app:"glucides",v:2,appVersion:APP_VERSION,at:Date.now(),mode:db&&db.fire?"carnet familial":window.claude?"claude":"ce téléphone",counts:{}};
+  for(const k of COLS)meta.counts[k]=S[k].length;
+  if(db&&db.fire&&fam){meta.famId=fam;try{const m=await fb.fs.collection("families").doc(fam).collection("members").get();meta.members=m.docs.map(d=>({email:d.data().email,depuis:new Date(d.data().at||0).toISOString()}))}catch(e){}}
+  download("sauvegarde-glucides-"+ymd(new Date())+"-"+hm(new Date()).replace(":","h")+".json",JSON.stringify({...meta,data:S},null,1),"application/json");
+  try{localStorage.setItem(LS+"-backup-"+(fam||"local"),String(Date.now()))}catch(e){}
+  $("bMsg").textContent="Sauvegarde exportée ("+Object.values(meta.counts).reduce((a,b)=>a+b,0)+" éléments). Garde le fichier en lieu sûr (Drive, e-mail, ordinateur).";
+  renderBackup();renderAlerts();
+}
+function renderBackup(){
+  const l=lastBackup(),shared=db&&db.fire;
+  $("appVer").textContent=APP_VERSION;
+  $("bInfo").textContent=shared?"Exporte tout le carnet familial (repas, recettes, aliments, pompe, réglages, étoiles de Louise) dans un fichier. À faire avant chaque mise à jour de l'appli, et régulièrement.":"Les données sont sur ce téléphone. Exporte-les régulièrement : si l'appli est désinstallée ou les données de Chrome effacées, elles seraient perdues. Le fichier sert aussi à copier les données sur un autre téléphone.";
+  $("bLast").textContent=l?"Dernière sauvegarde depuis ce téléphone : "+dateFr(l):"Aucune sauvegarde faite depuis ce téléphone.";
+  const own=isOwner();$("adminCard").hidden=!own;
+  if(own){const m=famInfo.members||[];$("adminInfo").innerHTML=`<p>Membres du carnet (${m.length}) :</p><ul class="list l3">${m.map(x=>`<li><span>${esc(x.email||"?")}</span><span class="hint num">${x.at?esc(new Date(x.at).toLocaleDateString("fr-FR")):""}</span><span></span></li>`).join("")||'<li class="empty">Chargement…</li>'}</ul>
+    <p class="hint" style="margin-top:10px">Avant chaque mise à jour de l'appli : exporte toutes les données ci-dessus. La procédure de mise à jour est dans le LISEZMOI (partie « Mettre à jour »).</p>`}
+}
+$("bExp").onclick=exportAll;
+$("bImp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text()),d=o&&o.data;if(!d)throw 0;let n=0;
+  for(const k of COLS)if(Array.isArray(d[k]))for(const x of d[k])if(x&&typeof x==="object"&&typeof x.id==="string"){
+    if(db)await put(k,x);else{const L=S[k],i=L.findIndex(y=>y.id===x.id);if(i>=0)L[i]=x;else L.push(x)}n++}
+  saveLocal();renderAll();$("bMsg").textContent=n+(n>1?" éléments restaurés.":" élément restauré.");}catch(err){$("bMsg").textContent="Ce fichier n'est pas une sauvegarde valide."}e.target.value=""};
+$("g1").onclick=()=>{game=1;round=null;renderKid();newRound()};
+$("g2").onclick=()=>{game=2;round=null;renderKid();newRound()};
+$("game").onclick=e=>{const b=e.target.closest("[data-k],[data-v]");if(b)answer(b)};
+$("next").onclick=newRound;
+$("say").onclick=()=>speak(!round?"":game===1?"Laquelle a le plus de glucides ? "+round.a.l+", ou "+round.b.l+" ?":"Combien de billes dans "+round.f.l+" ?");
+
+loadLocal();$("mtype").value=guessMoment();renderAll();show();scaleUI();
+if(synth&&!window.claude)$("say").hidden=false;
+$("sync").textContent="Données gardées sur ce téléphone.";
+setInterval(()=>{renderAlerts();if(mode==="parent"&&tab==="materiel"&&!openChg&&!document.activeElement?.closest?.("#gear"))renderGear()},60000);
+if("serviceWorker" in navigator&&location.protocol==="https:"&&!location.hostname.endsWith("claude.ai")&&!location.hostname.includes("claudeusercontent"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+/* ===== Dans Claude uniquement : voix et carnet partagé ===== */
+(async()=>{
+  if(!window.claude||!window.claude.use)return;
+  try{tts=await window.claude.use("tts");if(tts)$("say").hidden=false}catch(e){}
+  let d=null;try{d=await window.claude.use("db")}catch(e){}
+  if(!d)return;db=d;$("sync").textContent="Connexion au carnet familial…";
+  const timer=setTimeout(()=>{$("sync").textContent="Carnet familial injoignable pour l'instant."},10000);
+  for(const col of COLS)db.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(x=>x.data()).filter(Boolean);
+    if(!snap.metadata.fromCache){clearTimeout(timer);$("sync").textContent="Carnet partagé entre toute la famille."}renderAll()},
+    ()=>{clearTimeout(timer);$("sync").textContent="Carnet familial indisponible."});
+})();
+
+/* ===== Comptes parents et partage entre téléphones (Firebase) ===== */
+const FBC=window.FIREBASE_CONFIG,FB_CFG=FBC&&FBC.apiKey&&FBC.projectId&&!/COLLE/i.test(FBC.apiKey)?FBC:null;
+const FBV="10.14.1";
+let unsubs=[],accBusy=false,accKey="";
+const accMsg=t=>{$("accMsg").textContent=t||""};
+const loadScript=src=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+const genCode=()=>{const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789",r=new Uint32Array(6);crypto.getRandomValues(r);return Array.from(r,x=>A[x%A.length]).join("")};
+const errFr=e=>{const c=(e&&e.code)||"";return /invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)?"E-mail ou mot de passe incorrect.":/email-already-in-use/.test(c)?"Un compte existe déjà avec cet e-mail : utilise « Se connecter ».":/weak-password/.test(c)?"Mot de passe trop court (6 caractères minimum).":/invalid-email/.test(c)?"Adresse e-mail invalide.":/network-request-failed|unavailable/.test(c)?"Pas de connexion internet.":/too-many-requests/.test(c)?"Trop d'essais : réessaie dans quelques minutes.":/permission-denied/.test(c)?"Accès refusé (vérifie les règles Firestore, voir le guide).":(e&&e.message)||"Erreur inconnue."};
+function famKey(uid){return LS+"-fam-"+uid}
+function renderAccount(){
+  const el=$("acc");if(!el)return;
+  if(window.claude){el.innerHTML=`<p class="hint">Dans Claude, le carnet est partagé avec les personnes à qui tu partages la page.</p>`;return}
+  if(!FB_CFG){el.innerHTML=`<p class="hint">Partage non configuré : les données restent sur ce téléphone. Pour avoir des comptes parents et partager les données entre téléphones, suis le guide FIREBASE.md.</p>`;return}
+  if(!fb){el.innerHTML=`<p class="hint">Chargement…</p>`;return}
+  const u=fb.auth.currentUser,key=(u?u.uid:"-")+"|"+fam+"|"+(famInfo?famInfo.code+"/"+famInfo.n:"");
+  if(key===accKey)return;accKey=key;
+  if(!u){el.innerHTML=`<p class="hint">Chaque parent a son compte. Les repas, recettes, aliments et le suivi de la pompe sont partagés entre vos téléphones.</p>
+    <label for="aEm">E-mail</label><input id="aEm" type="email" autocomplete="username" inputmode="email">
+    <label for="aPw" style="margin-top:10px">Mot de passe</label><input id="aPw" type="password" autocomplete="current-password">
+    <div class="row" style="margin-top:12px"><button class="btn" data-a="in">Se connecter</button><button class="ghost" data-a="up">Créer un compte</button></div>
+    <button class="x" style="width:auto;padding:0 6px;font-size:14px;margin-top:6px" data-a="reset">Mot de passe oublié ?</button>`;return}
+  if(!fam){el.innerHTML=`<p>Connecté : <b>${esc(u.email)}</b></p>
+    <label class="follow"><input type="checkbox" id="aCopy" checked> Ajouter les données déjà sur ce téléphone</label>
+    <h3 style="font-size:18px;margin:14px 0 6px">Premier parent</h3><button class="btn wide" style="margin-top:0" data-a="create">Créer le carnet familial</button>
+    <h3 style="font-size:18px;margin:18px 0 6px">Deuxième parent</h3>
+    <div class="row"><div><label for="aCode">Code d'invitation</label><input id="aCode" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"></div><button class="btn" data-a="join" style="flex:0 0 auto">Rejoindre</button></div>
+    <button class="ghost wide" data-a="out">Se déconnecter</button>`;return}
+  el.innerHTML=`<p>Connecté : <b>${esc(u.email)}</b></p>
+    <p>Code d'invitation à donner à l'autre parent :</p>
+    <p style="font:600 34px/1 Fredoka,sans-serif;letter-spacing:.15em;color:var(--main);margin:6px 0 4px">${esc(famInfo&&famInfo.code||"……")}</p>
+    <p class="hint">Il crée son compte dans l'appli, puis tape ce code dans « Deuxième parent ».${famInfo&&famInfo.n?" Membres : "+famInfo.n+".":""}</p>
+    <button class="ghost wide" data-a="out">Se déconnecter</button>`;
+}
+function stopSync(){unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[];
+  if(db&&db.fire){db=null;for(const k of COLS)S[k]=[];loadLocal();renderAll();$("sync").textContent="Données gardées sur ce téléphone."}}
+function startSync(){
+  stopSync();const ref=fb.fs.collection("families").doc(fam);
+  db={fire:true,collection:c=>ref.collection(c)};for(const k of COLS)S[k]=[];renderAll();
+  $("sync").textContent="Connexion au carnet familial…";
+  for(const col of COLS)unsubs.push(ref.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(x=>x.data()).filter(Boolean);
+    $("sync").textContent=snap.metadata.fromCache?"Carnet familial · hors connexion, synchronisé au retour du réseau":"Carnet partagé avec la famille ✓";renderAll()},
+    e=>{$("sync").textContent="Accès au carnet familial refusé : "+errFr(e)}));
+  ref.get().then(d=>{famInfo={code:d.exists?d.data().code:null,owner:d.exists?d.data().owner:null};renderAccount();renderBackup();renderAlerts();return ref.collection("members").get()}).then(m=>{if(m&&famInfo){famInfo.n=m.size;famInfo.members=m.docs.map(x=>x.data());renderAccount();renderBackup()}}).catch(()=>{});
+}
+function copyLocal(withPrefs){let o={};try{o=JSON.parse(localStorage.getItem(LS)||"{}")}catch(e){}
+  for(const k of COLS)if(Array.isArray(o[k])&&(withPrefs||k!=="prefs"))for(const x of o[k])if(x&&typeof x.id==="string")put(k,x)}
+async function setFam(u,id){fam=id;try{localStorage.setItem(famKey(u.uid),id)}catch(e){}await fb.fs.doc("users/"+u.uid).set({famId:id})}
+async function accAction(a){
+  if(accBusy)return;accBusy=true;accMsg("");
+  try{
+    const u=fb.auth.currentUser,em=()=>($("aEm").value||"").trim(),pw=()=>$("aPw").value||"";
+    if(a==="in"){if(!em()||!pw())throw{message:"Remplis l'e-mail et le mot de passe."};await fb.auth.signInWithEmailAndPassword(em(),pw())}
+    else if(a==="up"){if(!em()||!pw())throw{message:"Remplis l'e-mail et le mot de passe."};await fb.auth.createUserWithEmailAndPassword(em(),pw())}
+    else if(a==="reset"){if(!em())throw{message:"Tape d'abord ton e-mail."};await fb.auth.sendPasswordResetEmail(em());accMsg("E-mail de réinitialisation envoyé.")}
+    else if(a==="out"){await fb.auth.signOut()}
+    else if(a==="create"){const id=fb.fs.collection("families").doc().id,code=genCode(),cp=$("aCopy").checked;
+      await fb.fs.doc("families/"+id).set({owner:u.uid,code,created:Date.now()});
+      await fb.fs.doc(`families/${id}/members/${u.uid}`).set({email:u.email,code,at:Date.now()});
+      await fb.fs.doc("invites/"+code).set({famId:id});
+      await setFam(u,id);startSync();if(cp)copyLocal(true);accMsg("Carnet familial créé ✓")}
+    else if(a==="join"){const code=($("aCode").value||"").trim().toUpperCase(),cp=$("aCopy").checked;if(code.length!==6)throw{message:"Le code fait 6 caractères."};
+      const inv=await fb.fs.doc("invites/"+code).get();if(!inv.exists)throw{message:"Code inconnu : vérifie-le avec l'autre parent."};
+      const id=inv.data().famId;await fb.fs.doc(`families/${id}/members/${u.uid}`).set({email:u.email,code,at:Date.now()});
+      await setFam(u,id);startSync();if(cp)copyLocal(false);accMsg("Carnet familial rejoint ✓")}
+  }catch(e){accMsg(errFr(e))}
+  accBusy=false;renderAccount();
+}
+$("acc").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&fb)accAction(b.dataset.a)});
+(async()=>{
+  renderAccount();if(!FB_CFG||window.claude)return;
+  try{for(const m of ["app","auth","firestore"])await loadScript(`https://www.gstatic.com/firebasejs/${FBV}/firebase-${m}-compat.js`)}
+  catch(e){$("acc").innerHTML=`<p class="hint">Partage indisponible pour l'instant (pas de connexion internet ?). Les données restent sur ce téléphone.</p>`;return}
+  try{firebase.initializeApp(FB_CFG)}catch(e){}
+  const fs=firebase.firestore();try{await fs.enablePersistence({synchronizeTabs:true})}catch(e){}
+  fb={auth:firebase.auth(),fs};fb.auth.languageCode="fr";
+  fb.auth.onAuthStateChanged(async u=>{
+    fam=null;famInfo=null;stopSync();
+    if(u){let id=null;try{id=localStorage.getItem(famKey(u.uid))}catch(e){}
+      if(!id){try{const d=await fb.fs.doc("users/"+u.uid).get();id=d.exists?d.data().famId:null}catch(e){}}
+      if(id){fam=id;try{localStorage.setItem(famKey(u.uid),id)}catch(e){}startSync()}
+      else $("sync").textContent="Connecté · crée ou rejoins le carnet familial dans Réglages.";
+    }else $("sync").textContent="Non connecté · données sur ce téléphone (Réglages → Compte).";
+    renderAccount();
+  });
+})();
+}
+</script>
+</body>
+</html>

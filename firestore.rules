@@ -1,0 +1,43 @@
+rules_version = '2';
+// Règles de sécurité : seuls les parents membres d'un carnet familial peuvent lire ou modifier ses données.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMember(famId) {
+      return signedIn() && exists(/databases/$(database)/documents/families/$(famId)/members/$(request.auth.uid));
+    }
+    function famData(famId) { return get(/databases/$(database)/documents/families/$(famId)).data; }
+
+    // Fiche de chaque parent : seulement lui.
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Codes d'invitation : lisibles un par un si on connaît le code, créés par le propriétaire du carnet.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && famData(request.resource.data.famId).owner == request.auth.uid;
+      allow delete: if signedIn() && famData(resource.data.famId).owner == request.auth.uid;
+    }
+
+    match /families/{famId} {
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
+      allow read: if isMember(famId);
+      allow update, delete: if signedIn() && resource.data.owner == request.auth.uid;
+
+      // Membres : on s'ajoute soi-même, en étant le propriétaire ou avec le bon code d'invitation.
+      match /members/{uid} {
+        allow read: if isMember(famId);
+        allow create: if signedIn() && request.auth.uid == uid && (
+          famData(famId).owner == uid ||
+          get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.famId == famId);
+        allow delete: if signedIn() && (request.auth.uid == uid || famData(famId).owner == request.auth.uid);
+      }
+
+      // Données du carnet (repas, recettes, aliments, pompe, réglages…) : membres uniquement.
+      match /{col}/{docId} {
+        allow read, write: if col != "members" && isMember(famId);
+      }
+    }
+  }
+}
