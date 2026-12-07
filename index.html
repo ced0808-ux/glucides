@@ -453,7 +453,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.3.0";
+const APP_VERSION="1.3.1";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -996,9 +996,9 @@ function startSync(){
   stopSync();const ref=fb.fs.collection("families").doc(fam);
   db={fire:true,collection:c=>ref.collection(c)};for(const k of COLS)S[k]=[];renderAll();
   $("sync").textContent="Connexion au carnet familial…";
-  knownMeals=null;
-  for(const col of COLS)unsubs.push(ref.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(x=>x.data()).filter(Boolean);syncOK=!snap.metadata.fromCache;if(col==="repas")checkNewMeals();
-    $("sync").textContent=snap.metadata.fromCache?"Carnet familial · hors connexion, synchronisé au retour du réseau":"Carnet partagé avec la famille ✓";renderAll()},
+  knownMeals=null;const cached={};syncOK=false;
+  for(const col of COLS)unsubs.push(ref.collection(col).onSnapshot({includeMetadataChanges:true},snap=>{S[col]=snap.docs.map(x=>x.data()).filter(Boolean);cached[col]=snap.metadata.fromCache;syncOK=COLS.every(c=>cached[c]===false);if(col==="repas")checkNewMeals();
+    $("sync").textContent=!syncOK?(navigator.onLine?"Carnet familial · synchronisation en cours…":"Carnet familial · hors connexion, synchronisé au retour du réseau"):"Carnet partagé avec la famille ✓";renderAll()},
     e=>{$("sync").textContent="Accès au carnet familial refusé : "+errFr(e)}));
   famInfo={code:null,owner:null,members:null};
   ref.get().then(d=>{if(!famInfo)return;famInfo.code=d.exists?d.data().code:null;famInfo.owner=d.exists?d.data().owner:null;renderAccount();renderBackup();renderAlerts()}).catch(()=>{});
