@@ -481,6 +481,39 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
 </section>
 </main>
 
+<style>
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:30;width:62px;height:62px;border-radius:50%;padding:0;background:#0f5c6b;box-shadow:0 6px 18px rgb(0 0 0 / .28)}
+.fab svg{width:100%;height:100%}
+.fab[hidden],.calc[hidden]{display:none}
+main{padding-bottom:110px}
+.calc{position:fixed;inset:auto 0 0 0;z-index:40;max-width:440px;margin:auto;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -10px 30px rgb(0 0 0 / .25);padding:14px 16px max(16px,env(safe-area-inset-bottom))}
+.calc .top{display:flex;justify-content:space-between;align-items:center;max-width:none}
+.cdisp{background:var(--soft);border-radius:14px;padding:10px 14px;margin:8px 0 12px;text-align:right;min-height:84px}
+.cdisp .ex{color:var(--mut);font-size:16px;min-height:22px;overflow-wrap:anywhere}
+.cdisp .rs{font:600 38px/1.1 Fredoka,sans-serif;color:var(--main);overflow-wrap:anywhere}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.keys button{min-height:54px;font-size:22px;font-weight:700;background:var(--soft);border-radius:14px}
+.keys .op{background:light-dark(#d9eeea,#1d4a53);color:var(--main)}
+.keys .eq{background:var(--main);color:var(--onmain)}
+.keys .cl{color:var(--bad)}
+</style>
+<button class="fab" id="fab" aria-label="Ouvrir la calculatrice" title="Calculatrice"><svg viewBox="22 19 96 96" aria-hidden="true">
+<rect x="38" y="33" width="50" height="64" rx="8" fill="#ffffff"/><rect x="45" y="40" width="36" height="13" rx="3" fill="#cfe7e3"/>
+<g fill="#0f5c6b"><rect x="45" y="59" width="9" height="9" rx="2"/><rect x="58.5" y="59" width="9" height="9" rx="2"/><rect x="45" y="72" width="9" height="9" rx="2"/><rect x="58.5" y="72" width="9" height="9" rx="2"/><rect x="45" y="85" width="22.5" height="9" rx="2"/></g>
+<circle cx="86" cy="85" r="16" fill="#ffd23f" stroke="#e0a800" stroke-width="3"/><circle cx="81" cy="80" r="4" fill="#fff6c2"/></svg></button>
+<div class="calc" id="calc" role="dialog" aria-label="Calculatrice" hidden>
+  <div class="top"><h2 style="font-size:20px">Calculatrice</h2><button class="x" id="calcX" aria-label="Fermer">×</button></div>
+  <div class="cdisp"><div class="ex" id="cEx"></div><div class="rs" id="cRs" aria-live="polite">0</div></div>
+  <div class="keys" id="keys">
+    <button class="cl" data-k="C">C</button><button class="op" data-k="(">(</button><button class="op" data-k=")">)</button><button class="op" data-k="/">÷</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="op" data-k="*">×</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button class="op" data-k="-">−</button>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button class="op" data-k="+">+</button>
+    <button data-k="0">0</button><button data-k=".">,</button><button data-k="B" aria-label="Effacer le dernier">⌫</button><button class="eq" data-k="=">=</button>
+  </div>
+  <button class="btn wide" id="cToMeal" hidden>→ Mettre dans le poids du repas</button>
+</div>
+
 <script>
 {
 // [nom, glucides/100 g, portion habituelle (g), dessin, portion dite à l'enfant]
@@ -554,7 +587,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.7.0";
+const APP_VERSION="1.8.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -823,6 +856,29 @@ function renderFreq(){
   $("freq").innerHTML=gear().map(g=>`<div class="row" style="margin:8px 0;align-items:center"><span style="flex:2 1 160px;font-weight:700">${esc(g.n)}</span><div style="flex:1 1 120px"><input type="number" inputmode="decimal" min="0.5" step="0.5" data-fq="${esc(g.id)}" value="${g.days}" aria-label="Fréquence de ${esc(g.n)} en jours"></div><span class="hint" style="flex:0 0 auto">jours</span></div>`).join("");
 }
 
+/* ================= Calculatrice ================= */
+let cExpr="",cLast=null;
+function cEval(s){
+  const t=s.match(/\d+(?:\.\d+)?|[()+\-*/]/g);if(!t||t.join("")!==s.replace(/\s/g,""))return NaN;let i=0;
+  const peek=()=>t[i],next=()=>t[i++];
+  function prim(){const x=next();if(x==="(") {const v=expr();if(next()!==")")throw 0;return v}if(x==="-")return -prim();if(x==="+")return prim();const v=parseFloat(x);if(isNaN(v))throw 0;return v}
+  function term(){let v=prim();while(peek()==="*"||peek()==="/"){const o=next(),r=prim();v=o==="*"?v*r:v/r}return v}
+  function expr(){let v=term();while(peek()==="+"||peek()==="-"){const o=next(),r=term();v=o==="+"?v+r:v-r}return v}
+  try{const v=expr();return i===t.length&&isFinite(v)?v:NaN}catch(e){return NaN}
+}
+const cFmt=v=>String(Math.round(v*1000)/1000).replace(".",",");
+const cShow=s=>s.replace(/\*/g,"×").replace(/\//g,"÷").replace(/-/g,"−").replace(/\./g,",");
+function cRender(){const v=cExpr?cEval(cExpr):NaN;$("cEx").textContent=cShow(cExpr);$("cRs").textContent=cExpr?(isNaN(v)?"…":cFmt(v)):(cLast!=null?cFmt(cLast):"0");
+  const val=cExpr?v:cLast;$("cToMeal").hidden=!(cur&&isFinite(val)&&val>=0)}
+function cKey(k){
+  if(k==="C"){cExpr="";cLast=null}
+  else if(k==="B")cExpr=cExpr.slice(0,-1);
+  else if(k==="="){const v=cEval(cExpr);if(isFinite(v)){cLast=v;cExpr=""}}
+  else{if(!cExpr&&cLast!=null&&/[+\-*/]/.test(k))cExpr=String(cLast);if(/[+*/]/.test(k)&&/[+\-*/]$/.test(cExpr))cExpr=cExpr.slice(0,-1);if(k==="."&&/\.\d*$/.test(cExpr))return;cExpr+=k}
+  cRender();
+}
+function calcOpen(o){$("calc").hidden=!o;$("fab").hidden=o||mode!=="parent";if(o)cRender()}
+
 /* ================= Indicateur de compte ================= */
 function renderWho(){
   const u=fb&&fb.auth.currentUser;let m=null,fn=null;try{m=me();fn=fullName}catch(e){}
@@ -947,7 +1003,7 @@ function show(){
   const parent=mode==="parent";$("tabs").hidden=!parent;
   $("mParent").setAttribute("aria-pressed",parent);$("mKid").setAttribute("aria-pressed",!parent);
   for(const s of ["repas","materiel","rdv","journal","suivi","recettes","aliments","reglages"])$(s).hidden=!parent||tab!==s;
-  $("kid").hidden=parent;if(parent&&tab==="suivi")renderSuivi();for(const b of $("tabs").children)b.setAttribute("aria-selected",b.dataset.t===tab);
+  $("kid").hidden=parent;$("fab").hidden=!parent||!$("calc").hidden;if(!parent)$("calc").hidden=true;if(parent&&tab==="suivi")renderSuivi();for(const b of $("tabs").children)b.setAttribute("aria-selected",b.dataset.t===tab);
   if(!parent){renderKid();if(!round)newRound()}renderAlerts();
 }
 
@@ -963,6 +1019,11 @@ $("mKid").onclick=()=>{mode="kid";show()};
 $("tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(b){tab=b.dataset.t;show()}};
 $("alerts").onclick=e=>{const b=e.target.closest("[data-goto]");if(b){tab=b.dataset.goto;show();if(tab==="reglages")$("bExp").scrollIntoView({block:"center"})}};
 $("sConn").onclick=connectScale;
+$("fab").onclick=()=>calcOpen(true);$("calcX").onclick=()=>calcOpen(false);
+$("keys").onclick=e=>{const b=e.target.closest("[data-k]");if(b)cKey(b.dataset.k)};
+document.addEventListener("keydown",e=>{if($("calc").hidden)return;const m={"Enter":"=","Backspace":"B","Escape":"X",",":"."};let k=m[e.key]||e.key;
+  if(k==="X"){calcOpen(false);return}if(/^[0-9+\-*/().=BC]$/.test(k)||k==="c"){e.preventDefault();cKey(k==="c"?"C":k)}});
+$("cToMeal").onclick=()=>{const v=cExpr?cEval(cExpr):cLast;if(!cur||!isFinite(v))return;manualW=true;$("w").value=Math.round(v*10)/10;calc();cExpr="";cLast=null;calcOpen(false);$("w").scrollIntoView({block:"center"});toast("Poids mis dans le repas : "+cFmt(v)+" g")};
 $("who").onclick=()=>{if(mode!=="parent")return;tab="reglages";show();$("accCard").scrollIntoView({block:"start"})};
 $("mA").onchange=()=>{if($("mA").value)renderSuivi()};$("mB").onchange=()=>{if($("mB").value)renderSuivi()};
 $("cChips").onclick=e=>{const b=e.target.closest("[data-cat]");if(!b)return;const c=b.dataset.cat;chipSel.has(c)?chipSel.delete(c):chipSel.add(c);renderSuivi()};
