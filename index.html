@@ -477,7 +477,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.4.0";
+const APP_VERSION="1.4.1";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -722,8 +722,10 @@ function renderWho(){
   const u=fb&&fb.auth.currentUser;let m=null,fn=null;try{m=me();fn=fullName}catch(e){}
   let ini=m&&(m.prenom||m.nom)?((m.prenom||"").charAt(0)+(m.nom||"").charAt(0)):u?(u.email||"?").charAt(0):"";
   $("whoI").textContent=(ini||"–").toUpperCase();
-  const on=navigator.onLine&&(!fam||syncOK);$("whoDot").classList.toggle("on",on);
-  const t=(u?(m&&fn?fn(m):u.email)+" · ":"Pas de compte · ")+(on?"en réseau":"hors réseau");$("who").title=t;$("who").setAttribute("aria-label",t);
+  let acc=false;try{acc=!!FB_CFG&&!window.claude}catch(e){}
+  // Vert seulement si : en réseau + (avec Firebase) connecté au compte, dans le carnet familial et synchronisé.
+  const on=navigator.onLine&&(acc?!!(u&&fam&&syncOK):(!fam||syncOK));$("whoDot").classList.toggle("on",on);
+  const t=(u?(m&&fn?fn(m):u.email)+" · ":acc?"Non connecté au compte · ":"Pas de compte · ")+(!navigator.onLine?"hors réseau":on?"connecté et synchronisé":acc&&u&&!fam?"pas encore dans le carnet familial":acc&&!u?"données sur cet appareil seulement":"synchronisation en cours");$("who").title=t;$("who").setAttribute("aria-label",t);
 }
 addEventListener("online",()=>renderWho());addEventListener("offline",()=>renderWho());
 
@@ -1015,7 +1017,7 @@ const me=()=>{const u=meU();return u&&famInfo&&famInfo.members?famInfo.members.f
 const fullName=m=>m?[m.prenom,m.nom].filter(Boolean).join(" ")||m.email||"?":"";
 const myName=()=>{const m=me();return m&&(m.prenom||m.email)||""};
 function renderAccount(){
-  const el=$("acc");if(!el)return;
+  renderWho();const el=$("acc");if(!el)return;
   if(window.claude){el.innerHTML=`<p class="hint">Dans Claude, le carnet est partagé avec les personnes à qui tu partages la page.</p>`;return}
   if(!FB_CFG){el.innerHTML=`<p class="hint">Partage non configuré : les données restent sur ce téléphone. Pour avoir des comptes et partager les données entre téléphones, suis le guide FIREBASE.md.</p>`;return}
   if(!fb){el.innerHTML=`<p class="hint">Chargement…</p>`;return}
