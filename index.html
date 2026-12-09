@@ -172,7 +172,7 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
       <button data-src="all" aria-pressed="true">Tout</button><button data-src="food" aria-pressed="false">Aliment</button><button data-src="rec" aria-pressed="false">Recette enregistrée</button>
     </div>
     <label for="q" id="qLab">Aliment ou recette</label>
-    <input id="q" type="search" placeholder="Tape « pâtes », « pomme », une recette…" autocomplete="off">
+    <div class="qrow"><input id="q" type="search" placeholder="Tape « pâtes », « pomme », une recette…" autocomplete="off"><button class="ghost" id="qScan" aria-label="Scanner le code-barres d'un produit" title="Scanner un code-barres">📷</button></div>
     <ul class="list" id="qres" hidden></ul>
     <div class="chips" id="recent"></div>
     <div id="cur" hidden style="margin-top:16px">
@@ -360,7 +360,10 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
 <section id="aliments" hidden>
   <div class="card">
     <h2>Ajouter un aliment</h2>
-    <p class="hint">Recopie la ligne « Glucides » de l'étiquette (pour 100 g). Tes aliments passent en premier dans la recherche et entrent dans les jeux de Louise.</p>
+    <p class="hint">Scanne le code-barres ou prends le tableau nutritionnel en photo : les cases se remplissent toutes seules, vérifie-les avec le paquet avant d'ajouter. Tu peux aussi recopier la ligne « Glucides » (pour 100 g). Tes aliments passent en premier dans la recherche et entrent dans les jeux de Louise.</p>
+    <div class="row scanrow"><button class="ghost" id="aScan">📷 Scanner le code-barres</button><button class="ghost" id="aPhoto">🏷️ Photo de l'étiquette</button></div>
+    <input type="file" id="aPhotoIn" accept="image/*" capture="environment" hidden>
+    <div id="aFound" class="found" aria-live="polite" hidden></div>
     <div class="row">
       <div style="flex:0 0 96px"><label for="aE">Dessin</label><select id="aE" class="emo"></select></div>
       <div style="flex:3 1 200px"><label for="aName">Nom</label><input id="aName" placeholder="ex. Céréales chocolat marque X"></div>
@@ -491,7 +494,17 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
 <style>
 .fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:30;width:62px;height:62px;border-radius:50%;padding:0;background:#0f5c6b;box-shadow:0 6px 18px rgb(0 0 0 / .28)}
 .fab svg{width:100%;height:100%}
-.fab[hidden],.calc[hidden]{display:none}
+.fab[hidden],.calc[hidden],.scan[hidden],.found[hidden]{display:none}
+.qrow{display:flex;gap:8px;align-items:stretch}.qrow input{flex:1;min-width:0}.qrow button{flex:0 0 auto;font-size:22px;padding:0 14px}
+.scanrow{margin:4px 0 6px}.scanrow button{flex:1 1 150px}
+.found{background:var(--bg);border-radius:14px;padding:12px;margin-top:10px;display:flex;gap:12px;align-items:flex-start}
+.found img{width:64px;height:64px;object-fit:contain;border-radius:10px;background:#fff;flex:0 0 auto}
+.found p{margin:2px 0}.found .warn{color:var(--bad);font-weight:700}
+.scan{position:fixed;inset:0;z-index:45;background:var(--bg);padding:14px 16px max(16px,env(safe-area-inset-bottom));overflow:auto}
+.scan .top{display:flex;justify-content:space-between;align-items:center;max-width:none}
+.scan .vid{position:relative;margin:10px auto;max-width:520px;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.scan video{width:100%;height:100%;object-fit:cover;display:block}
+.scan .aim{position:absolute;left:12%;right:12%;top:30%;bottom:30%;border:3px solid #ffd23f;border-radius:12px;box-shadow:0 0 0 999px rgb(0 0 0 / .35)}
 main{padding-bottom:110px}
 .calc{position:fixed;inset:auto 0 0 0;z-index:40;max-width:440px;margin:auto;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -10px 30px rgb(0 0 0 / .25);padding:14px 16px max(16px,env(safe-area-inset-bottom))}
 .calc .top{display:flex;justify-content:space-between;align-items:center;max-width:none}
@@ -519,6 +532,12 @@ main{padding-bottom:110px}
     <button data-k="0">0</button><button data-k=".">,</button><button data-k="B" aria-label="Effacer le dernier">⌫</button><button class="eq" data-k="=">=</button>
   </div>
   <button class="btn wide" id="cToMeal" hidden>→ Mettre dans le poids du repas</button>
+</div>
+<div class="scan" id="scan" role="dialog" aria-label="Scanner un code-barres" hidden>
+  <div class="top"><h2 style="font-size:20px">Scanner le code-barres</h2><button class="x" id="scanX" aria-label="Fermer">×</button></div>
+  <div class="vid"><video id="scanV" playsinline muted autoplay></video><div class="aim"></div></div>
+  <p class="hint" id="scanMsg" aria-live="polite">Place le code-barres dans le cadre, bien éclairé.</p>
+  <div class="row" style="align-items:flex-end"><div><label for="scanCode">Ou tape les chiffres sous le code-barres</label><input id="scanCode" inputmode="numeric" autocomplete="off" maxlength="14"></div><button class="btn" id="scanGo" style="flex:0 0 auto">Chercher</button></div>
 </div>
 
 <script>
@@ -577,7 +596,7 @@ const COLS=["aliments","recettes","repas","materiel","changes","prefs","correcti
 
 const S={aliments:[],recettes:[],repas:[],materiel:[],changes:[],prefs:[],corrections:[],rdv:[]};
 const baseEff=()=>BASE.map(f=>{const o=S.corrections.find(x=>x.id===f.id);return o?{...f,c:+o.c>=0?+o.c:f.c,p:+o.p>0?+o.p:f.p,nc:o.nc!=null?!!o.nc:f.nc,cat:CATS.includes(o.cat)?o.cat:f.cat,fixed:true}:f});
-const mineEff=()=>S.aliments.map(a=>({id:a.id,n:String(a.n),c:+a.c||0,p:+a.p||0,e:EMOJIS.includes(a.e)?a.e:"🍽️",l:String(a.n).toLowerCase(),nc:!!a.nc,cat:CATS.includes(a.cat)?a.cat:"Autres",src:"mine"}));
+const mineEff=()=>S.aliments.map(a=>({id:a.id,n:String(a.n),c:+a.c||0,p:+a.p||0,e:EMOJIS.includes(a.e)?a.e:"🍽️",l:String(a.n).toLowerCase(),nc:!!a.nc,cat:CATS.includes(a.cat)?a.cat:"Autres",ean:/^\d{8,14}$/.test(a.ean)?a.ean:"",src:"mine"}));
 let db=null,meal=[],cur=null,ing=[],tts=null,mode="parent",tab="repas",days=14,openChg=null,chgSite=null,game=1,round=null,manualW=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -594,7 +613,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.9.0";
+const APP_VERSION="1.10.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -1000,7 +1019,7 @@ function renderBase(){
     const info=mine?(f.nc?"Ne compte pas":"≈ "+fmt(f.c*f.p/100)+" g par portion"):f.fixed?"Corrigé · origine "+fmt(o.c)+" g/100 g, portion "+o.p+" g"+(o.nc?", ne compte pas":""):(f.nc?"Ne compte pas":"≈ "+fmt(f.c*f.p/100)+" g par portion");
     return `<div class="bi${mine?" mine":f.fixed?" fixed":""}" data-id="${id}" data-kind="${mine?"mine":"base"}">
     ${mine?`<span class="emo-w"><select class="emo" data-f="e" aria-label="Dessin">${EMOJIS.map(x=>`<option${x===f.e?" selected":""}>${x}</option>`).join("")}</select></span>`:`<span class="e" aria-hidden="true">${f.e}</span>`}
-    <span class="nm"><b>${esc(f.n)}${mine?`<span class="tag">mon aliment</span>`:""}</b><small>${esc(info)}</small></span>
+    <span class="nm"><b>${esc(f.n)}${mine?`<span class="tag">mon aliment</span>`:""}${f.ean?`<span class="tag" title="Code-barres ${esc(f.ean)}">code-barres</span>`:""}</b><small>${esc(info)}</small></span>
     <span class="fc"><label for="fc-${id}">g / 100 g</label><input id="fc-${id}" type="number" inputmode="decimal" min="0" max="100" step="0.1" data-f="c" value="${f.c}"></span>
     <span class="fp"><label for="fp-${id}">Portion (g)</label><input id="fp-${id}" type="number" inputmode="decimal" min="0" data-f="p" value="${f.p||""}"></span>
     <span class="fn"><label><input type="checkbox" data-f="nc"${f.nc?" checked":""}> Ne compte pas</label><select data-f="cat" aria-label="Catégorie" style="min-height:38px;padding:4px 6px;font-size:13px;margin-top:4px">${CATS.filter(c=>c!=="Plats maison").map(c=>`<option${c===f.cat?" selected":""}>${c}</option>`).join("")}</select></span>
@@ -1113,8 +1132,111 @@ $("rSave").onclick=async()=>{const n=$("rName").value.trim(),ck=num($("rCooked")
 $("rList").onclick=e=>{const b=e.target.closest("[data-dr]");if(b)del("recettes",b.dataset.dr)};
 $("aSave").onclick=async()=>{const n=$("aName").value.trim(),c=num($("aC").value),p=num($("aP").value);
   const nc=$("aNc").checked;if(!n){$("aName").focus();return}if(!nc&&!(c>=0&&c<=100)){$("aC").focus();return}
-  if(await put("aliments",{id:uid(),n,c:c>=0&&c<=100?c:0,p:p>0?p:0,e:$("aE").value,nc,cat:$("aCat").value})){$("aName").value="";$("aC").value="";$("aP").value="";$("aNc").checked=false;$("aE").selectedIndex=0;$("bQ").value="";renderBase()}};
+  const id=uid(),rec={id,n,c:c>=0&&c<=100?c:0,p:p>0?p:0,e:$("aE").value,nc,cat:$("aCat").value};if(pendEan)rec.ean=pendEan;
+  if(await put("aliments",rec)){$("aName").value="";$("aC").value="";$("aP").value="";$("aNc").checked=false;$("aE").selectedIndex=0;$("bQ").value="";pendEan=null;$("aFound").hidden=true;renderBase();
+    if(backToMeal){backToMeal=false;tab="repas";show();choose(id);toast(n+" est ajouté à tes aliments et choisi pour le repas.")}}};
 $("bQ").oninput=renderBase;$("bF").onchange=renderBase;
+/* ================= Scan : code-barres (Open Food Facts) et photo d'étiquette ================= */
+let pendEan=null,backToMeal=false,scanCtx="food",scanStream=null,scanTimer=null,scanLast="",scanBusy=false;
+const OFF_CAT=[[/beverages|boissons|juices|waters|sodas/,"Boissons","🧃"],[/sweet-snacks|confectioner|chocolate|biscuits|cakes|desserts|sweet-spreads|jams|honeys|sugars|candies|ice-creams/,"Produits sucrés","🍪"],
+  [/dairies|yogurts|cheeses|milks|fermented-milk/,"Produits laitiers","🥛"],[/breakfast-cereals/,"Féculents","🥣"],[/cereals|breads|pastas|rices|potatoes|legumes|flours|crackers/,"Féculents","🍞"],
+  [/fruits|compotes/,"Fruits","🍎"],[/vegetables/,"Légumes","🥕"],[/meats|fishes|seafood|eggs|poultr/,"Viandes, poissons, œufs","🍗"],[/fats|oils|butters/,"Matières grasses","🧈"]];
+function offGuess(tags){const t=(tags||[]).join(" ");for(const [re,c,e] of OFF_CAT)if(re.test(t))return [c,e];return ["Autres","🍽️"]}
+function closeScan(){clearInterval(scanTimer);scanTimer=null;if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}const v=$("scanV");v.srcObject=null;$("scan").hidden=true}
+let detP=null;
+function getDetector(){
+  const F=["ean_13","ean_8","upc_a","upc_e"];
+  return detP||(detP=(async()=>{
+    if("BarcodeDetector" in window){try{const ok=await BarcodeDetector.getSupportedFormats();const f=F.filter(x=>ok.includes(x));if(f.length)return new BarcodeDetector({formats:f})}catch(e){}}
+    const m=await import("https://cdn.jsdelivr.net/npm/barcode-detector@3.2.5/+esm");return new m.BarcodeDetector({formats:F});
+  })().catch(e=>{detP=null;throw e}));
+}
+async function openScan(ctx){
+  scanCtx=ctx;scanLast="";scanBusy=false;$("scanCode").value="";$("scanMsg").textContent="Place le code-barres dans le cadre, bien éclairé.";$("scan").hidden=false;
+  if(!navigator.mediaDevices?.getUserMedia){$("scanMsg").textContent="La caméra n'est pas disponible ici : tape les chiffres sous le code-barres.";return}
+  try{scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false})}
+  catch(e){$("scanMsg").textContent="Caméra refusée ou indisponible. Autorise la caméra pour l'appli (réglages du navigateur), ou tape les chiffres sous le code-barres.";return}
+  if($("scan").hidden){closeScan();return}
+  const v=$("scanV");v.srcObject=scanStream;try{await v.play()}catch(e){}
+  let det;try{det=await getDetector()}catch(e){$("scanMsg").textContent="Le lecteur de code-barres n'a pas pu se charger (connexion ?). Tape les chiffres sous le code-barres.";return}
+  scanTimer=setInterval(async()=>{if(scanBusy||v.readyState<2)return;scanBusy=true;
+    try{const r=await det.detect(v),c=r.map(x=>String(x.rawValue||"").replace(/\D/g,"")).find(eanOk);
+      if(c){if(c===scanLast){clearInterval(scanTimer);scanTimer=null;try{navigator.vibrate?.(80)}catch(e){}await gotCode(c);return}scanLast=c}}catch(e){}
+    scanBusy=false},220);
+}
+function eanOk(c){if(!/^\d{8,14}$/.test(c))return false;const d=c.split("").map(Number),k=d.pop();let s=0;d.reverse().forEach((x,i)=>s+=x*(i%2?1:3));return (10-s%10)%10===k}
+async function gotCode(code){
+  code=String(code).replace(/\D/g,"");if(code.length===12)code="0"+code;
+  if(!eanOk(code)){$("scanMsg").textContent="Ce code ne semble pas complet. Vérifie les chiffres.";scanBusy=false;return}
+  const known=mineEff().find(a=>a.ean===code);
+  if(known){closeScan();
+    if(scanCtx==="meal"){choose(known.id);toast("Trouvé dans tes aliments : "+known.n)}
+    else{$("bQ").value=known.n;$("bF").value="all";renderBase();toast("Déjà dans tes aliments : "+known.n+". Tu peux le corriger dans la liste.")}
+    return}
+  $("scanMsg").textContent="Code "+code+" : recherche du produit…";
+  let p=null,err=false;
+  try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),12000);
+    const r=await fetch("https://world.openfoodfacts.org/api/v2/product/"+code+".json?fields=product_name,product_name_fr,generic_name_fr,brands,quantity,nutriments,serving_quantity,categories_tags,image_front_small_url",{signal:ac.signal});
+    clearTimeout(t);const j=await r.json();if(j&&j.status===1&&j.product)p=j.product}catch(e){err=true}
+  closeScan();pendEan=code;backToMeal=scanCtx==="meal";tab="aliments";show();fillEmo();
+  const box=$("aFound");box.hidden=false;
+  if(!p){box.innerHTML=`<div><p class="warn">${err?"Pas de connexion à la base des produits.":"Produit inconnu de la base Open Food Facts."}</p><p>Prends le tableau nutritionnel en photo (« 🏷️ Photo de l'étiquette ») ou recopie la ligne « Glucides ». Le code-barres sera gardé avec l'aliment : la prochaine fois, le scan le retrouvera tout de suite.</p></div>`;
+    $("aName").value="";$("aC").value="";$("aName").focus();return}
+  const N=p.nutriments||{},nm=String(p.product_name_fr||p.product_name||p.generic_name_fr||"Produit "+code).trim(),br=String(p.brands||"").split(",")[0].trim();
+  const name=(br&&!norm(nm).includes(norm(br))?nm+" "+br:nm).slice(0,70);
+  const c=+N.carbohydrates_100g,su=+N.sugars_100g,liq=/\d\s*(ml|cl|l)\b/i.test(p.quantity||""),u=liq?"100 ml":"100 g";
+  const [cat,emo]=offGuess(p.categories_tags);
+  $("aName").value=name;$("aCat").value=cat;$("aE").value=emo;$("aNc").checked=false;
+  const sq=+p.serving_quantity;$("aP").value=sq>0&&sq<1000?r1(sq):"";
+  const okC=isFinite(c)&&c>=0&&c<=100;$("aC").value=okC?r1(c):"";
+  const img=/^https:\/\/[a-z0-9.-]*openfoodfacts\.org\//.test(p.image_front_small_url||"")?`<img src="${esc(p.image_front_small_url)}" alt="" referrerpolicy="no-referrer">`:"";
+  box.innerHTML=`${img}<div><p><b>${esc(name)}</b>${p.quantity?` <span class="hint">${esc(p.quantity)}</span>`:""}</p>
+    ${okC?`<p>Glucides : <b>${fmt(r1(c))} g pour ${u}</b>${isFinite(su)?` <span class="hint">(dont sucres ${fmt(r1(su))} g)</span>`:""}</p>`:`<p class="warn">Pas de valeur de glucides dans la base : recopie-la depuis l'étiquette.</p>`}
+    <p class="hint">Source : Open Food Facts, base remplie par des bénévoles. <b>Compare avec l'étiquette du paquet</b> (les recettes changent), puis touche « Ajouter ».</p></div>`;
+  (okC?$("aSave"):$("aC")).scrollIntoView({block:"center"});if(!okC)$("aC").focus();
+}
+$("aScan").onclick=()=>openScan("food");
+$("qScan").onclick=()=>openScan("meal");
+$("scanX").onclick=closeScan;
+$("scanGo").onclick=()=>{const c=$("scanCode").value.replace(/\D/g,"");if(c.length<8){$("scanCode").focus();return}clearInterval(scanTimer);scanTimer=null;scanBusy=true;gotCode(c)};
+$("scanCode").onkeydown=e=>{if(e.key==="Enter")$("scanGo").click()};
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&!$("scan").hidden)closeScan()});
+
+/* Lecture d'une photo du tableau nutritionnel (Tesseract, chargé seulement à la première utilisation) */
+function parseCarbs(text){
+  const lines=String(text).split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const per100=/(pour|per|par)\s*100\s*(g|ml)/i.test(text)||/100\s*(g|ml)/i.test(text);
+  for(const line of lines){const n=norm(line).replace(/[|!]/g,"l");
+    const m=n.match(/g[li1]?[ui]c[il1]d[a-z]*|carbohydrat[a-z]*/);if(!m)continue;
+    if(/sucre|sugar/.test(n.slice(0,m.index)))continue;
+    const after=line.slice(m.index+m[0].length).replace(/[Oo](?=[.,]?\d|\s*g\b)/g,"0");
+    const k=after.match(/(<\s*)?(\d{1,3}(?:[.,]\d{1,2})?)\s*(g|9)?\b/);if(!k)continue;
+    const v=parseFloat(k[2].replace(",","."));if(v>=0&&v<=100)return {c:v,line,per100}}
+  return {c:null,line:"",per100};
+}
+async function ocrLabel(file){
+  const box=$("aFound");box.hidden=false;
+  box.innerHTML=`<div><p><b>Lecture de l'étiquette…</b></p><p class="hint" id="ocrP">La première fois, l'appli télécharge le lecteur (quelques Mo), ensuite c'est plus rapide.</p></div>`;
+  box.scrollIntoView({block:"center"});
+  try{
+    if(!window.Tesseract)await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js");
+    const url=URL.createObjectURL(file),im=new Image();await new Promise((ok,ko)=>{im.onload=ok;im.onerror=ko;im.src=url});
+    const k=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement("canvas");cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);
+    const cx=cv.getContext("2d");cx.filter="grayscale(1) contrast(1.4)";cx.drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(url);
+    const guard=(pr,ms)=>Promise.race([pr,new Promise((_,ko)=>setTimeout(()=>ko(new Error("délai")),ms))]);
+    const w=await guard(Tesseract.createWorker("fra",1,{logger:m=>{const el=document.getElementById("ocrP");if(el&&m.status==="recognizing text")el.textContent="Lecture : "+Math.round(m.progress*100)+" %"},errorHandler:()=>{}}),60000);
+    let data;try{({data}=await guard(w.recognize(cv),60000))}finally{try{w.terminate()}catch(e){}}
+    const r=parseCarbs(data.text||"");
+    if(r.c==null){box.innerHTML=`<div><p class="warn">Je n'ai pas trouvé la ligne « Glucides ».</p><p>Reprends la photo du tableau seul, bien à plat, net et éclairé (sans reflet), ou recopie la valeur.</p></div>`;$("aC").focus();return}
+    $("aC").value=r.c;
+    box.innerHTML=`<div><p>Lu sur l'étiquette : « ${esc(r.line.slice(0,60))} »</p><p>→ <b>${fmt(r.c)} g de glucides pour 100 g</b> mis dans la case.</p>
+      <p class="hint"><b>Vérifie avec le paquet</b> : la valeur doit venir de la colonne « pour 100 g » (pas « par portion »)${r.per100?"":" ; je n'ai pas vu « 100 g » sur la photo, sois prudent"}. Complète le nom, puis touche « Ajouter ».</p></div>`;
+    (!$("aName").value.trim()?$("aName"):$("aC")).focus();
+  }catch(e){box.innerHTML=`<div><p class="warn">La lecture de la photo n'a pas marché${navigator.onLine?"":" (pas de connexion)"}.</p><p>Recopie la ligne « Glucides » de l'étiquette dans la case.</p></div>`}
+}
+$("aPhoto").onclick=()=>{$("aPhotoIn").value="";$("aPhotoIn").click()};
+$("aPhotoIn").onchange=e=>{const f=e.target.files&&e.target.files[0];if(f)ocrLabel(f)};
+
 $("bList").addEventListener("change",async e=>{const row=e.target.closest(".bi");if(!row)return;const id=row.dataset.id,g=f=>row.querySelector(`[data-f="${f}"]`);
   const c=num(g("c").value),pp=num(g("p").value),nc=g("nc").checked,cat=g("cat").value;
   if(row.dataset.kind==="mine"){const a=S.aliments.find(x=>x.id===id);if(!a)return;
