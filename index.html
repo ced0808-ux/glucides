@@ -443,7 +443,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
   <p class="hint" style="text-align:center">Version de l'appli : <b id="appVer"></b></p>
   <div class="card">
     <h2>Balance</h2>
-    <p class="hint">Modèles reconnus : balances Bluetooth au format standard « Weight Scale » et balances compatibles Decent (expérimental). Si la balance n'est pas reconnue : connecte-la, pose puis retire un objet dessus, et copie les infos techniques ci-dessous. Elles permettent d'ajouter son modèle.</p>
+    <p class="hint">Modèles reconnus : Renpho ES-SNG01 (balance de cuisine connectée Renpho), balances Bluetooth au format standard « Weight Scale » et balances compatibles Decent (expérimental). Si la balance n'est pas reconnue : connecte-la, pose puis retire un objet dessus, et copie les infos techniques ci-dessous. Elles permettent d'ajouter son modèle.</p>
     <p class="hint" id="sDiag" style="overflow-wrap:anywhere;white-space:pre-line">Aucune balance essayée pour l'instant.</p>
     <button class="ghost" id="sCopy" hidden>Copier les infos techniques</button>
   </div>
@@ -618,7 +618,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.10.1";
+const APP_VERSION="1.11.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -641,6 +641,11 @@ function download(name,text,type){try{const a=document.createElement("a");a.href
 const U=x=>typeof x==="number"?"0000"+x.toString(16).padStart(4,"0")+"-0000-1000-8000-00805f9b34fb":x;
 const SCALES=[
  {name:"Balance standard (Weight Scale)",svc:U(0x181d),chr:U(0x2a9d),parse:v=>{if(v.byteLength<3)return null;const raw=v.getUint16(1,true);return v.getUint8(0)&1?raw*0.01*453.592:raw*5}},
+ // Renpho ES-SNG01 : trames « 55 AA cmd len(2) données somme » sur 0x1A12, sans initialisation. 0x14 = poids en direct, 0x10 = poids stable,
+ // en grammes entiers signés (int32 big-endian), quelle que soit l'unité affichée. Protocole : github.com/lapelotanodobla/ha-renpho-food-scale (MIT).
+ {name:"Renpho ES-SNG01",svc:U(0x1a10),chr:U(0x1a12),parse:v=>{const n=v.byteLength;if(n<6||v.getUint8(0)!==0x55||v.getUint8(1)!==0xaa)return null;
+   const len=v.getUint16(3,false);if(n!==len+6)return null;let sum=0;for(let i=0;i<n-1;i++)sum+=v.getUint8(i);if((sum&255)!==v.getUint8(n-1))return null;
+   const c=v.getUint8(2);return (c===0x14||c===0x10)&&len===4?v.getInt32(5,false):null}},
  // Decent : la balance n'envoie rien tant qu'on ne lui a pas écrit une commande (ici « LED allumée »), cf. decentespresso.com/decentscale_api
  {name:"Balance Decent / Half Decent",svc:U(0xfff0),chr:U(0xfff4),init:{chr:U(0x36f5),bytes:[0x03,0x0a,0x01,0x01,0x00,0x01,0x08]},parse:v=>v.byteLength>=4&&v.getUint8(0)===0x03&&(v.getUint8(1)===0xce||v.getUint8(1)===0xca)?v.getInt16(2,false)/10:null}
 ];
