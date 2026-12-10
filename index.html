@@ -188,6 +188,7 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
           <input id="w" type="number" inputmode="decimal" min="0" placeholder="ex. 150">
           <p class="negw" id="wNeg" hidden>Poids négatif sur la balance : retire tout, puis appuie sur « Tare ».</p>
           <label class="follow" id="followL" hidden><input type="checkbox" id="follow" checked> Suivre la balance</label>
+          <button class="ghost" id="wBack" hidden style="margin-top:8px">⚖️ Reprendre le poids de la balance</button>
           <div class="chips" id="portions"></div>
         </div>
         <div class="res" aria-live="polite"><b id="curG">0</b><span>g de glucides</span></div>
@@ -622,7 +623,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.12.0";
+const APP_VERSION="1.12.1";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -670,6 +671,7 @@ function scaleUI(){
   $("wNeg").hidden=!(neg&&cur&&$("follow").checked);
   $("sConn").textContent=conn?"Déconnecter":sc.dev&&sc.known?"Reconnecter":"Connecter la balance";
   $("followL").hidden=!live||!conn;
+  $("wBack").hidden=!(live&&conn&&cur&&manualW);
 }
 function onWeight(g){sc.raw=r1(g);scaleUI();if(cur&&$("follow").checked&&!manualW){$("w").value=scaleW();calc()}}
 function renderDiag(){$("sDiag").textContent=sc.diag.length?sc.diag.join("\n"):"Aucune balance essayée pour l'instant.";$("sCopy").hidden=!sc.diag.length}
@@ -1114,9 +1116,13 @@ $("adjOk").onclick=()=>{if(!adj||!cur)return;const t=adjTotals();if(!isFinite(t.
   $("curName").textContent=cur.n;$("curInfo").textContent=fmt(cur.c)+" g de glucides pour 100 g · ajustée pour ce repas (la recette enregistrée ne change pas)";calc();$("w").focus()};
 $("qres").onclick=e=>{const b=e.target.closest("[data-id]");if(b)choose(b.dataset.id)};
 $("recent").onclick=e=>{const b=e.target.closest("[data-id]");if(b)choose(b.dataset.id)};
-$("w").oninput=()=>{manualW=true;calc()};
+function backToScale(){manualW=false;$("follow").checked=true;if(sc.raw!=null){$("w").value=scaleW();calc()}scaleUI()}
+$("w").oninput=()=>{manualW=true;calc();scaleUI()};
+// Case vidée puis quittée : la balance reprend la main (si elle est connectée)
+$("w").onchange=()=>{if($("w").value.trim()===""&&sc.raw!=null&&sc.dev&&sc.dev.gatt&&sc.dev.gatt.connected)backToScale()};
+$("wBack").onclick=backToScale;
 $("follow").onchange=()=>{manualW=false;if($("follow").checked&&sc.raw!=null){$("w").value=scaleW();calc()}scaleUI()};
-$("portions").onclick=e=>{const b=e.target.closest("[data-p]");if(b){manualW=true;$("w").value=b.dataset.p;calc()}};
+$("portions").onclick=e=>{const b=e.target.closest("[data-p]");if(b){manualW=true;$("w").value=b.dataset.p;calc();scaleUI()}};
 $("add").onclick=()=>{const w=num($("w").value);if(!cur||(!cur.nc&&!(w>0))){$("w").focus();return}
   meal.push(cur.nc?{n:cur.n,w:w>0?w:0,g:0,nc:true,cat:cur.cat}:{n:cur.n,w,g:r1(cur.c*w/100),cat:cur.cat});recent=[cur.id,...recent.filter(x=>x!==cur.id)].slice(0,12);try{localStorage.setItem(LS+"-recent",JSON.stringify(recent))}catch(e){}
   if(sc.raw!=null)sc.tare=sc.raw;cur=null;adj=null;$("adj").hidden=true;$("cur").hidden=true;scaleUI();renderMeal();renderRecent()};
