@@ -434,6 +434,11 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
     <h2>Administration</h2>
     <p class="hint">Visible seulement par le créateur du carnet familial.</p>
     <div id="adminInfo"></div>
+    <div style="margin-top:14px;padding-top:12px;border-top:1.5px solid var(--line)">
+      <p>Code parent actuel (pour quitter le mode Louise) : <b id="admPin" style="font-size:20px;letter-spacing:3px"></b></p>
+      <button class="ghost wide" id="admPinR">Remettre le code parent à 1234</button>
+      <p class="hint" id="admPinMsg"></p>
+    </div>
   </div>
   <p class="hint" style="text-align:center">Version de l'appli : <b id="appVer"></b></p>
   <div class="card">
@@ -613,7 +618,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.10.0";
+const APP_VERSION="1.10.1";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -1251,6 +1256,7 @@ $("bList").onclick=e=>{const r=e.target.closest("[data-breset]"),d=e.target.clos
   if(r){document.activeElement?.blur?.();del("corrections",r.dataset.breset).then(renderBase)}
   if(d){const a=S.aliments.find(x=>x.id===d.dataset.del);if(!a)return;if(d.dataset.sure){document.activeElement?.blur?.();del("aliments",a.id).then(renderBase)}else{d.dataset.sure="1";d.textContent="Supprimer ?";d.style.cssText="font-size:13px;color:var(--bad);min-width:auto";setTimeout(()=>{if(d.isConnected){delete d.dataset.sure;d.textContent="×";d.style.cssText=""}},3000)}}};
 $("pSave").onclick=async()=>{const p=prefs(),n=$("pName").value.trim(),b=num($("pBead").value);p.name=n||"Louise";p.bead=b>=1&&b<=50?b:10;await put("prefs",p);renderPrefs();$("pSave").textContent="Enregistré ✓";setTimeout(()=>$("pSave").textContent="Enregistrer",1500)};
+$("admPinR").onclick=async()=>{if(!isOwner())return;const p=prefs();p.pin="1234";if(await put("prefs",p)){$("admPin").textContent="1234";$("admPinMsg").textContent="Code remis à 1234 ✓ (pour tous les téléphones du carnet)"}};
 $("pinSave").onclick=async()=>{const o=$("pinOld").value,n=$("pinNew").value;
   if(o!==pin()){$("pinMsg").textContent="Le code actuel n'est pas bon.";return}
   if(!/^\d{4}$/.test(n)){$("pinMsg").textContent="Le nouveau code doit faire exactement 4 chiffres.";return}
@@ -1306,7 +1312,7 @@ function renderBackup(){
   $("appVer").textContent=APP_VERSION;
   $("bInfo").textContent=shared?"Exporte tout le carnet familial (repas, recettes, aliments, pompe, réglages, étoiles de Louise) dans un fichier. À faire avant chaque mise à jour de l'appli, et régulièrement.":"Les données sont sur ce téléphone. Exporte-les régulièrement : si l'appli est désinstallée ou les données de Chrome effacées, elles seraient perdues. Le fichier sert aussi à copier les données sur un autre téléphone.";
   $("bLast").textContent=l?"Dernière sauvegarde depuis ce téléphone : "+dateFr(l):"Aucune sauvegarde faite depuis ce téléphone.";
-  const own=isOwner();$("adminCard").hidden=!own;
+  const own=isOwner();$("adminCard").hidden=!own;if(own)$("admPin").textContent=pin();
   if(own){const L=(famInfo.members||[]).slice().sort((a,b)=>(a.id===famInfo.owner?-1:b.id===famInfo.owner?1:0)||String(a.role).localeCompare(b.role));
     $("adminInfo").innerHTML=`<p>Membres du carnet (${L.length}) :</p><div class="blist">${L.map(x=>{const adm=x.id===famInfo.owner;return `<div class="gi" style="padding:12px 14px">
       <div class="gh"><b>${esc(fullName(x))}</b><span class="hint">${esc(x.email||"")}</span></div>
