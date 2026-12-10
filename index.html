@@ -618,7 +618,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.11.0";
+const APP_VERSION="1.11.1";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -696,7 +696,7 @@ async function connectScale(){
     if(!ok){sc.diag=await diagnose(dev,srv);renderDiag();sc.dev=dev;sc.known=null;
       $("sName").textContent="Balance « "+(dev.name||"?")+" » non reconnue. Saisis le poids à la main ; infos techniques dans Réglages.";
       setTimeout(()=>{if(!sc.known){sc.manualOff=true;try{dev.gatt.disconnect()}catch(e){}}},20000);scaleUI();return}
-    sc.dev=dev;sc.known=ok;sc.tare=0;sc.raw=null;sc.diag=["Balance : « "+(dev.name||"sans nom")+" » — reconnue ("+ok.name+")"];renderDiag();
+    sc.dev=dev;sc.known=ok;sc.tare=0;sc.raw=null;manualW=false;$("follow").checked=true;sc.diag=["Balance : « "+(dev.name||"sans nom")+" » — reconnue ("+ok.name+")"];renderDiag();
     $("sName").textContent=(dev.name||ok.name)+" — pose l'assiette";scaleUI();
     setTimeout(()=>{if(sc.known===ok&&dev.gatt.connected&&sc.raw==null)$("sName").textContent=(dev.name||ok.name)+" — aucune pesée reçue : allume l'écran de la balance."},8000);
   }catch(e){
