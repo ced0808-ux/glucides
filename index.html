@@ -158,6 +158,8 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
 .seg button[aria-pressed=true]{background:var(--main);color:var(--onmain)}
 .adj{margin-top:14px;padding:14px;border-radius:14px;background:var(--bg);border:2px dashed var(--line)}
 .follow[hidden]{display:none}
+.negw{background:#fde8e8;color:#9b1c1c;border:2px solid #e8a0a0;border-radius:12px;padding:10px 12px;font-weight:700;margin:8px 0}.negw[hidden]{display:none}
+#sW.neg{color:#c0262d}
 .follow{display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px;margin-top:8px}.follow input{width:22px;min-height:22px}
 @media(max-width:600px){.big{grid-template-columns:1fr}.res{text-align:left}}
 </style>
@@ -165,8 +167,9 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
   <div class="scale">
     <span><span class="dot" id="sDot"></span><span id="sName">Balance non connectée</span></span>
     <b id="sW" hidden>0 g</b>
-    <span class="acts"><button class="ghost" id="sTare" hidden>Tare</button><button class="ghost" id="sConn">Connecter la balance</button></span>
+    <span class="acts"><button class="ghost" id="sTare" hidden title="Remet la balance à zéro, par exemple avec l'assiette vide posée dessus">Tare</button><button class="ghost" id="sConn">Connecter la balance</button></span>
   </div>
+  <p class="negw" id="sNeg" role="alert" hidden></p>
   <div class="card">
     <div class="seg" role="group" aria-label="Que veux-tu ajouter ?">
       <button data-src="all" aria-pressed="true">Tout</button><button data-src="food" aria-pressed="false">Aliment</button><button data-src="rec" aria-pressed="false">Recette enregistrée</button>
@@ -183,6 +186,7 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
           <button class="ghost" id="adjBtn" hidden style="margin-top:10px">Ajuster la recette pour ce repas</button>
           <label for="w" style="margin-top:12px">Poids dans l'assiette (g)</label>
           <input id="w" type="number" inputmode="decimal" min="0" placeholder="ex. 150">
+          <p class="negw" id="wNeg" hidden>Poids négatif sur la balance : retire tout, puis appuie sur « Tare ».</p>
           <label class="follow" id="followL" hidden><input type="checkbox" id="follow" checked> Suivre la balance</label>
           <div class="chips" id="portions"></div>
         </div>
@@ -618,7 +622,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.11.1";
+const APP_VERSION="1.12.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -643,7 +647,7 @@ const SCALES=[
  {name:"Balance standard (Weight Scale)",svc:U(0x181d),chr:U(0x2a9d),parse:v=>{if(v.byteLength<3)return null;const raw=v.getUint16(1,true);return v.getUint8(0)&1?raw*0.01*453.592:raw*5}},
  // Renpho ES-SNG01 : trames « 55 AA cmd len(2) données somme » sur 0x1A12, sans initialisation. 0x14 = poids en direct, 0x10 = poids stable,
  // en grammes entiers signés (int32 big-endian), quelle que soit l'unité affichée. Protocole : github.com/lapelotanodobla/ha-renpho-food-scale (MIT).
- {name:"Renpho ES-SNG01",svc:U(0x1a10),chr:U(0x1a12),parse:v=>{const n=v.byteLength;if(n<6||v.getUint8(0)!==0x55||v.getUint8(1)!==0xaa)return null;
+ {name:"Renpho ES-SNG01",svc:U(0x1a10),chr:U(0x1a12),tareCmd:{chr:U(0x1a11),bytes:[0x55,0xaa,0x97,0x00,0x01,0x01,0x98]},parse:v=>{const n=v.byteLength;if(n<6||v.getUint8(0)!==0x55||v.getUint8(1)!==0xaa)return null;
    const len=v.getUint16(3,false);if(n!==len+6)return null;let sum=0;for(let i=0;i<n-1;i++)sum+=v.getUint8(i);if((sum&255)!==v.getUint8(n-1))return null;
    const c=v.getUint8(2);return (c===0x14||c===0x10)&&len===4?v.getInt32(5,false):null}},
  // Decent : la balance n'envoie rien tant qu'on ne lui a pas écrit une commande (ici « LED allumée »), cf. decentespresso.com/decentscale_api
@@ -652,14 +656,18 @@ const SCALES=[
 // Services souvent utilisés par les balances de cuisine : demandés pour que le diagnostic puisse les voir.
 const PROBE=[0x181d,0x181b,0x180a,0x180f,0xfff0,0xffe0,0xffb0,0xffd0,0xfee7,0xffa0,0xfeb3,0x1910].map(U);
 const sc={dev:null,known:null,raw:null,tare:0,diag:[],chs:[],seen:0};
-const scaleW=()=>sc.raw==null?null:Math.max(0,r1(sc.raw-sc.tare));
+const scaleS=()=>sc.raw==null?null:r1(sc.raw-sc.tare);
+const scaleNeg=()=>sc.raw!=null&&scaleS()<=-2;
+const scaleW=()=>sc.raw==null?null:scaleNeg()?"":Math.max(0,scaleS());
 const hex=v=>Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength),b=>b.toString(16).padStart(2,"0")).join(" ");
 const short=u=>/^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/.test(u)?"0x"+u.slice(4,8):u;
 const withTimeout=(pr,ms)=>Promise.race([pr,new Promise((_,r)=>setTimeout(()=>r(Object.assign(new Error("délai"),{name:"TimeoutError"})),ms))]);
 function scaleUI(){
   const live=sc.raw!=null,conn=!!(sc.dev&&sc.dev.gatt&&sc.dev.gatt.connected);
   $("sDot").classList.toggle("on",conn);$("sW").hidden=$("sTare").hidden=!live||!conn;
-  $("sW").textContent=fmt(scaleW()??0)+" g";
+  const neg=live&&conn&&scaleNeg();$("sW").textContent=(neg?"−"+fmt(-scaleS()):fmt(scaleW()??0))+" g";$("sW").classList.toggle("neg",neg);
+  $("sNeg").hidden=!neg;if(neg)$("sNeg").textContent="⚠️ La balance affiche −"+fmt(-scaleS())+" g : elle a été mise à zéro avec quelque chose dessus. Retire tout de la balance, puis appuie sur « Tare ».";
+  $("wNeg").hidden=!(neg&&cur&&$("follow").checked);
   $("sConn").textContent=conn?"Déconnecter":sc.dev&&sc.known?"Reconnecter":"Connecter la balance";
   $("followL").hidden=!live||!conn;
 }
@@ -671,7 +679,7 @@ async function attach(dev){
   let ok=null;sc.chs=[];
   for(const s of SCALES){try{const sv=await srv.getPrimaryService(s.svc);const ch=await sv.getCharacteristic(s.chr);
     ch.addEventListener("characteristicvaluechanged",ev=>{const g=s.parse(ev.target.value);sc.seen++;if(g!=null&&isFinite(g))onWeight(g)});
-    await ch.startNotifications();if(s.init){try{const w=await sv.getCharacteristic(s.init.chr);await w.writeValue(new Uint8Array(s.init.bytes))}catch(err){}}ok=s;sc.chs.push(ch);break}catch(err){}}
+    await ch.startNotifications();sc.wch=null;if(s.tareCmd){try{sc.wch=await sv.getCharacteristic(s.tareCmd.chr)}catch(err){}}if(s.init){try{const w=await sv.getCharacteristic(s.init.chr);await w.writeValue(new Uint8Array(s.init.bytes))}catch(err){}}ok=s;sc.chs.push(ch);break}catch(err){}}
   return {srv,ok};
 }
 async function diagnose(dev,srv){
@@ -731,7 +739,7 @@ function choose(id){
   $("curName").textContent=cur.n;$("curInfo").textContent=cur.nc?"Ne compte pas : noté dans le repas, 0 g de glucides. Le poids est facultatif.":fmt(cur.c)+" g de glucides pour 100 g";$("add").textContent=cur.nc?"Ajouter au repas (ne compte pas)":"Ajouter au repas";
   const ps=[...new Set([cur.p,50,100,150].filter(x=>x>0))].slice(0,4);
   $("portions").innerHTML=ps.map(p=>`<button class="ghost" data-p="${p}">${p} g${p===cur.p?" · habituel":""}</button>`).join("");
-  $("w").value=sc.raw!=null&&$("follow").checked?scaleW():(cur.p||"");calc();
+  $("w").value=sc.raw!=null&&$("follow").checked?scaleW():(cur.p||"");calc();scaleUI();
 }
 let adj=null;
 function openAdj(){
@@ -1083,7 +1091,10 @@ $("icsAll").onclick=()=>{const G=gear().filter(g=>g.last);if(!G.length){$("icsMs
   for(const g of G){const due=new Date(g.last+g.days*DAY);t+=`BEGIN:VEVENT\r\nUID:${uid()}@glucides\r\nDTSTAMP:${st(new Date())}\r\nDTSTART:${st(due)}\r\nDTEND:${st(new Date(+due+900000))}\r\nSUMMARY:Changer : ${g.n} (${prefs().name})\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Changer : ${g.n}\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VEVENT\r\n`}
   download("rappels-pompe.ics",t+"END:VCALENDAR\r\n","text/calendar");$("icsMsg").textContent=G.length+" rappel(s) créés : ouvre le fichier pour les ajouter à l'agenda (alarme 1 h avant).";};
 $("sCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("sDiag").textContent);$("sCopy").textContent="Copié ✓"}catch(e){$("sCopy").textContent="Copie impossible : sélectionne le texte"}setTimeout(()=>$("sCopy").textContent="Copier les infos techniques",2000)};
-$("sTare").onclick=()=>{if(sc.raw!=null){sc.tare=sc.raw;manualW=false;scaleUI();if(cur&&$("follow").checked){$("w").value=0;calc()}}};
+$("sTare").onclick=async()=>{if(sc.raw==null)return;manualW=false;
+  const t=sc.known&&sc.known.tareCmd;
+  if(t&&sc.wch){try{await sc.wch.writeValue(new Uint8Array(t.bytes));sc.tare=0;sc.raw=0;scaleUI();if(cur&&$("follow").checked){$("w").value=0;calc()}toast("Balance remise à zéro");return}catch(e){}}
+  sc.tare=sc.raw;scaleUI();if(cur&&$("follow").checked){$("w").value=0;calc()}};
 $("q").oninput=search;
 document.querySelector(".seg").onclick=e=>{const b=e.target.closest("[data-src]");if(!b)return;srcF=b.dataset.src;
   for(const x of document.querySelectorAll(".seg button"))x.setAttribute("aria-pressed",x===b);
@@ -1104,7 +1115,7 @@ $("adjOk").onclick=()=>{if(!adj||!cur)return;const t=adjTotals();if(!isFinite(t.
 $("qres").onclick=e=>{const b=e.target.closest("[data-id]");if(b)choose(b.dataset.id)};
 $("recent").onclick=e=>{const b=e.target.closest("[data-id]");if(b)choose(b.dataset.id)};
 $("w").oninput=()=>{manualW=true;calc()};
-$("follow").onchange=()=>{manualW=false;if($("follow").checked&&sc.raw!=null){$("w").value=scaleW();calc()}};
+$("follow").onchange=()=>{manualW=false;if($("follow").checked&&sc.raw!=null){$("w").value=scaleW();calc()}scaleUI()};
 $("portions").onclick=e=>{const b=e.target.closest("[data-p]");if(b){manualW=true;$("w").value=b.dataset.p;calc()}};
 $("add").onclick=()=>{const w=num($("w").value);if(!cur||(!cur.nc&&!(w>0))){$("w").focus();return}
   meal.push(cur.nc?{n:cur.n,w:w>0?w:0,g:0,nc:true,cat:cur.cat}:{n:cur.n,w,g:r1(cur.c*w/100),cat:cur.cat});recent=[cur.id,...recent.filter(x=>x!==cur.id)].slice(0,12);try{localStorage.setItem(LS+"-recent",JSON.stringify(recent))}catch(e){}
