@@ -194,7 +194,7 @@ function selfie(r){return new Promise(async res=>{
   $("snap").onclick=()=>{if(camS&&v.videoWidth)show(square(v,v.videoWidth,v.videoHeight,true,false));else{$("in").value="";$("in").click()}};
   $("in").onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>show(square(i,i.naturalWidth,i.naturalHeight,false,true));i.src=URL.createObjectURL(f)};
   $("sre").onclick=()=>{$("snap").hidden=false;$("sre").hidden=true;$("sok").hidden=true;live()};
-  const done=d=>{camStop();if(d)local.set("avatar",d);res()};
+  const done=d=>{camStop();if(d)local.set("avatar",d);res(!!d)};
   $("sok").onclick=()=>done(shot);$("sskip").onclick=()=>done(null);
   await live();try{await play("selfie",r)}catch(e){}})}
 const duo=pic=>`<div class="cg-duo"><div class="cg-ava">${costume(scTheme,local.get("avatar",null))}</div><div class="cg-pic">${pic}</div></div>`;
@@ -211,7 +211,7 @@ async function answer(r,ms,q){let h=await listen(ms,r);
 async function run(){const r=++RUN;armed=false;slots=0;signalDone=false;$("apple").classList.remove("on");
   try{
     const hello=()=>{$("scene").innerHTML=`${duo("👋")}<div class="cg-ttl">Le moment des histoires</div><div class="cg-lines"><p class="q">Installe-toi bien confortablement… C'est parti !</p></div>${tail}`};
-    if(P().selfie){await selfie(r);alive(r);hello();await play("selfieok",r)}else{hello();await play("intro",r)}
+    if(P().selfie){const took=await selfie(r);alive(r);hello();await play(took?"selfieok":"nophoto",r)}else{hello();await play("intro",r)}
     const fete=season();if(fete)await play("fete_"+fete,r);let n=0,after=-1;
     for(;;){
       const th=fete&&(n===0||Math.random()<.5)?fete:P().theme==="hasard"?pick(Object.keys(D.themes)):curTheme();scTheme=th;n++;$("st").style.setProperty("--sky",SKY[th]);
