@@ -236,7 +236,9 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
 .sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
 .sites button{background:var(--bg);border:1.5px solid var(--line);font-weight:600;min-height:44px}
 .sites button[aria-pressed=true]{background:var(--main);color:var(--onmain);border-color:var(--main)}
-.sites button.sug{border-color:var(--ok)}
+.sites button.sug{border-color:var(--ok);border-width:3px}
+.sites button:disabled{opacity:.45;text-decoration:line-through;cursor:not-allowed}.sites button small{font-weight:500;text-decoration:none;display:inline-block}
+.sitecfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px}
 </style>
 <section id="materiel" hidden>
   <div class="card">
@@ -623,7 +625,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.13.0";
+const APP_VERSION="1.14.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -764,25 +766,40 @@ function guessMoment(){const h=new Date().getHours();return h<10?"Petit-déjeune
 
 /* ================= Matériel ================= */
 function dur(ms){ms=Math.abs(ms);const d=Math.floor(ms/DAY),h=Math.floor(ms%DAY/3600000),m=Math.floor(ms%3600000/60000);return d?d+" j "+h+" h":h?h+" h "+p2(m):m+" min"}
-function suggestSite(g){const L=S.changes.filter(c=>c.item===g.id&&c.site).sort((a,b)=>b.at-a.at);const used=new Map();for(const c of L)if(!used.has(c.site))used.set(c.site,c.at);
-  return SITES.slice().sort((a,b)=>(used.get(a)||0)-(used.get(b)||0))[0]}
+/* Sites de pose : liste réglable par matériel. Par défaut, capteur = bras uniquement ; cathéter = fesses et cuisses
+   (pas les bras ; ventre disponible mais désactivé pour l'instant). */
+const SITES_DEF={"g-cgm":["Bras gauche","Bras droit"],"g-cath":["Fesse gauche","Fesse droite","Cuisse gauche","Cuisse droite"]};
+const isArm=s=>/bras/i.test(s);
+const siteAll=g=>[...new Set([...SITES,...(g.siteExtra||[])])];
+const siteList=g=>{const L=Array.isArray(g.siteList)?g.siteList:SITES_DEF[g.id]||SITES;return siteAll(g).filter(x=>L.includes(x))};
+const siteHist=g=>S.changes.filter(c=>c.item===g.id&&c.site).sort((a,b)=>b.at-a.at);
+// Interdit : un site (hors bras) utilisé lors des deux derniers changements de ce matériel
+function siteBlocked(g){const L=siteList(g),b=new Set(siteHist(g).slice(0,2).map(c=>c.site).filter(x=>!isArm(x)));
+  return L.length&&L.every(x=>b.has(x))?new Set():b}
+// Suggestion : le site autorisé utilisé il y a le plus longtemps (jamais utilisé = en premier)
+function suggestSite(g){const used=new Map();for(const c of siteHist(g))if(!used.has(c.site))used.set(c.site,c.at);const b=siteBlocked(g);
+  return siteList(g).filter(x=>!b.has(x)).sort((a,c)=>(used.get(a)||0)-(used.get(c)||0))[0]||null}
 function renderGear(){
   const now=Date.now();
   $("gear").innerHTML=gear().map(g=>{
     const due=g.last?g.last+g.days*DAY:null,left=due?due-now:null,late=left!=null&&left<0,pct=due?Math.min(100,Math.max(0,(now-g.last)/(g.days*DAY)*100)):0;
     const lastSite=S.changes.filter(c=>c.item===g.id&&c.site).sort((a,b)=>b.at-a.at)[0];
-    const open=openChg===g.id,sug=g.sites?suggestSite(g):null;
+    const open=openChg===g.id,sug=g.sites?suggestSite(g):null,blk=g.sites?siteBlocked(g):new Set();
+    if(open&&g.sites&&(chgSite==null||blk.has(chgSite)))chgSite=sug;
     return `<div class="gi"><div class="gh"><h3 style="font-size:20px">${esc(g.n)}</h3><span class="hint">tous les ${fmt(g.days)} j</span></div>
     <div class="cd ${late?"late":""}">${due?(late?"En retard de "+dur(left):"Dans "+dur(left)):"Pas encore renseigné"}</div>
     <div class="bar"><i class="${late?"late":""}" style="width:${pct}%"></i></div>
     <div class="hint">${g.last?"Changé "+esc(dateFr(g.last))+(lastSite?" · "+esc(lastSite.site):""):"Appuie sur « Changé » au prochain changement."}${g.stock!=null?" · Stock : <b>"+g.stock+"</b>":""}</div>
     <div class="row" style="margin-top:10px;align-items:stretch"><button class="btn" data-chg="${esc(g.id)}">${open?"Annuler":"Changé"}</button>${due?`<button class="ghost" data-ics="${esc(g.id)}">Ajouter à l'agenda</button>`:""}</div>
     ${open?`<div class="chg"><div><label for="cAt">Date et heure du changement</label><input id="cAt" type="datetime-local" value="${localInput(new Date())}"></div>
-      ${g.sites?`<div><label>Site de pose${sug?` <span class="hint">· suggestion : ${esc(sug)}</span>`:""}</label><div class="sites">${SITES.map(s=>`<button data-site="${esc(s)}" aria-pressed="${chgSite===s}" class="${s===sug?"sug":""}">${esc(s)}</button>`).join("")}</div></div>`:""}
+      ${g.sites?`<div><label>Site de pose${sug?` <span class="hint">· suggestion : ${esc(sug)} (le moins récent)</span>`:""}</label><div class="sites">${siteList(g).map(s=>`<button data-site="${esc(s)}" aria-pressed="${chgSite===s}" class="${s===sug?"sug":""}" ${blk.has(s)?`disabled title="Utilisé lors des deux derniers changements"`:""}>${esc(s)}${blk.has(s)?`<br><small>utilisé récemment</small>`:""}</button>`).join("")||`<p class="hint">Aucun site coché : choisis-les dans « Réglages » ci-dessous.</p>`}</div>
+      ${blk.size?`<p class="hint">Un même site ne peut pas être réutilisé s'il a servi lors d'un des deux derniers changements (sauf les bras).</p>`:""}</div>`:""}
       <button class="btn" data-ok="${esc(g.id)}">Valider le changement${g.stock!=null?" (stock −1)":""}</button></div>`:""}
     <details><summary>Réglages</summary><div class="row"><div><label>Tous les (jours)</label><input type="number" inputmode="decimal" min="0.5" step="0.5" data-f="days" data-g="${esc(g.id)}" value="${g.days}"></div>
       <div><label>Stock restant</label><input type="number" inputmode="numeric" min="0" data-f="stock" data-g="${esc(g.id)}" value="${g.stock??""}" placeholder="non suivi"></div>
       <div><label>Alerte si stock ≤</label><input type="number" inputmode="numeric" min="0" data-f="min" data-g="${esc(g.id)}" value="${g.min??""}"></div></div>
+      ${g.sites?`<div style="margin-top:12px"><label>Sites de pose utilisés</label><div class="sitecfg">${siteAll(g).map(x=>`<label class="follow"><input type="checkbox" data-sl="${esc(g.id)}" value="${esc(x)}" ${siteList(g).includes(x)?"checked":""}> ${esc(x)}</label>`).join("")}</div>
+        <div class="row" style="margin-top:8px;align-items:flex-end"><div><label for="ns-${esc(g.id)}">Ajouter un autre site</label><input id="ns-${esc(g.id)}" data-ns="${esc(g.id)}" maxlength="40" placeholder="ex. Haut de fesse gauche"></div><button class="ghost" data-addsite="${esc(g.id)}" style="flex:0 0 auto">Ajouter</button></div></div>`:""}
       <div class="row" style="margin-top:10px"><button class="ghost" data-save="${esc(g.id)}">Enregistrer</button><button class="ghost" data-rmg="${esc(g.id)}">Ne plus suivre</button></div></details></div>`;
   }).join("");
   const H=S.changes.slice().sort((a,b)=>b.at-a.at).slice(0,15);
@@ -1133,9 +1150,12 @@ $("saveMeal").onclick=async()=>{if(!meal.length)return;const d=new Date();
 $("gear").onclick=async e=>{
   const t=e.target.closest("button");if(!t)return;const G=gear(),find=id=>G.find(g=>g.id===id);
   if(t.dataset.chg){openChg=openChg===t.dataset.chg?null:t.dataset.chg;chgSite=null;renderGear()}
-  else if(t.dataset.site){chgSite=t.dataset.site;renderGear()}
+  else if(t.dataset.site){if(t.disabled)return;chgSite=t.dataset.site;renderGear()}
+  else if(t.dataset.addsite){const g=find(t.dataset.addsite);if(!g)return;const inp=$("gear").querySelector(`[data-ns="${CSS.escape(g.id)}"]`),n=inp.value.trim().replace(/\s+/g," ");if(!n){inp.focus();return}
+    const nm=n.charAt(0).toUpperCase()+n.slice(1);const ex=[...new Set([...(g.siteExtra||[]),nm])],L=[...new Set([...siteList(g),nm])];
+    if(await put("materiel",{...g,siteExtra:ex,siteList:L}))toast("Site ajouté : "+nm)}
   else if(t.dataset.ics){const g=find(t.dataset.ics);if(g)ics(g)}
-  else if(t.dataset.ok){const g=find(t.dataset.ok);if(!g)return;const at=new Date($("cAt").value).getTime()||Date.now();
+  else if(t.dataset.ok){const g=find(t.dataset.ok);if(!g)return;if(g.sites&&chgSite&&siteBlocked(g).has(chgSite)){toast("Ce site a servi lors des deux derniers changements : choisis-en un autre.");return}const at=new Date($("cAt").value).getTime()||Date.now();
     const ng={...g,last:at};if(g.stock!=null)ng.stock=Math.max(0,g.stock-1);
     if(await put("materiel",ng)){await put("changes",{id:uid(),item:g.id,itemName:g.n,at,site:g.sites?chgSite:null,by:myName()||undefined,byRel:myRel()||undefined});openChg=null;chgSite=null;notified.delete(g.id);renderAll()}}
   else if(t.dataset.save){const g=find(t.dataset.save);if(!g)return;const get=f=>$("gear").querySelector(`[data-g="${CSS.escape(g.id)}"][data-f="${f}"]`).value;
@@ -1143,6 +1163,10 @@ $("gear").onclick=async e=>{
     if(await put("materiel",ng)){notified.delete(g.id);notified.delete(g.id+"-s");renderAll()}}
   else if(t.dataset.rmg){const g=find(t.dataset.rmg);if(g)await put("materiel",{...g,gone:true})}
 };
+$("gear").addEventListener("change",async e=>{const c=e.target.closest("[data-sl]");if(!c)return;const g=gear().find(x=>x.id===c.dataset.sl);if(!g)return;
+  const L=[...$("gear").querySelectorAll(`[data-sl="${CSS.escape(g.id)}"]`)].filter(x=>x.checked).map(x=>x.value);
+  if(!L.length){c.checked=true;toast("Garde au moins un site de pose.");return}
+  await put("materiel",{...g,siteList:L})});
 $("gAdd").onclick=async()=>{const n=$("gN").value.trim(),d=num($("gD").value);if(!n){$("gN").focus();return}if(!(d>0)){$("gD").focus();return}
   if(await put("materiel",{id:"g-"+uid(),n,days:d,last:null,stock:null,min:null,sites:false})){$("gN").value="";$("gD").value=""}};
 $("hist").onclick=e=>{const b=e.target.closest("[data-dc]");if(b)del("changes",b.dataset.dc)};
