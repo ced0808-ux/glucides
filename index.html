@@ -201,7 +201,7 @@ label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
 .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:14px 0;font-weight:800}
 .tot b{font:600 40px/1 Fredoka,sans-serif;color:var(--main);white-space:nowrap}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chips button{flex:none;min-height:40px;padding:6px 12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.chips button{flex:none;min-height:40px;padding:6px 12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#recent:not(:empty)::before{content:"Récemment utilisés :";flex-basis:100%;font-size:14px;color:var(--mut,#5b6b70)}
 .sel{font-family:Fredoka,sans-serif;font-size:22px}
 .empty{padding:14px;color:var(--mut);text-align:center}
 .warn{background:var(--peach);color:var(--peachInk);border-radius:14px;padding:12px 14px;font-size:14px}
@@ -694,14 +694,14 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.17.3";
+const APP_VERSION="1.18.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
 
 async function put(col,obj){
   obj=JSON.parse(JSON.stringify(obj));
-  if(db&&db.fire){db.collection(col).doc(obj.id).set(obj).catch(()=>{$("sync").textContent="Enregistrement refusé par le carnet familial."});return true}
+  if(db&&db.fire){const L=S[col];if(L){const i=L.findIndex(x=>x.id===obj.id);if(i>=0)L[i]=obj;else L.push(obj)}db.collection(col).doc(obj.id).set(obj).catch(()=>{$("sync").textContent="Enregistrement refusé par le carnet familial."});return true}
   if(db){try{await db.collection(col).doc(obj.id).set(obj);return true}catch(e){$("sync").textContent=e&&e.code==="quota_exceeded"?"Stockage plein : supprime d'anciens repas.":"Enregistrement impossible pour l'instant.";return false}}
   const L=S[col],i=L.findIndex(x=>x.id===obj.id);if(i>=0)L[i]=obj;else L.push(obj);saveLocal();renderAll();return true;
 }
@@ -805,7 +805,7 @@ function search(){
   ul.hidden=false;
   ul.innerHTML=hits.length?hits.map(f=>`<li><button class="pick" data-id="${esc(f.id)}"><span>${esc(f.n)}${f.src==="rec"?" · recette":f.src==="mine"?" · mon aliment":""}</span><small>${f.nc?"ne compte pas":fmt(f.c)+" g / 100 g"}</small></button></li>`).join(""):`<li class="empty">Rien trouvé. Ajoute-le dans « Aliments ».</li>`;
 }
-function renderRecent(){const F=foods();$("recent").innerHTML=recent.map(id=>F.find(f=>f.id===id)).filter(Boolean).slice(0,6).map(f=>`<button class="ghost" data-id="${esc(f.id)}">${esc(f.n)}</button>`).join("")}
+function renderRecent(){const F=foods();$("recent").innerHTML=recent.map(id=>F.find(f=>f.id===id)).filter(Boolean).slice(0,6).map(f=>`<button class="ghost" data-id="${esc(f.id)}" title="${esc(f.n)}">${esc(f.n)}</button>`).join("")}
 function choose(id){
   cur=foods().find(f=>f.id===id);if(!cur)return;manualW=false;adj=null;$("adj").hidden=true;$("adjBtn").hidden=cur.src!=="rec";$("adjBtn").textContent="Ajuster la recette pour ce repas";
   $("cur").hidden=false;$("qres").hidden=true;$("q").value="";
