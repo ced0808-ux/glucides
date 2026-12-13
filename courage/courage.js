@@ -108,9 +108,9 @@ function chooseKw(){const s=local.get("key","hasard");kw=s==="hasard"?pick(D.key
 const boardHTML=(n,th)=>Array.from({length:10},(_,i)=>`<span class="${i<n?"on":""}">${i<n?STAR[th]||"⭐":""}</span>`).join("");
 
 /* ===== Réglages (onglet Mode Louise) ===== */
-function settings(el){injectCSS();el.id="cg-set";const p=P();chooseKw();
+function settings(el){injectCSS();const p=P();chooseKw();
   const y=new Date().getFullYear();let e=easter(y);if(Date.now()>+e+7*86400000)e=easter(y+1);const fm=d=>d.toLocaleDateString("fr-FR",{day:"numeric",month:"long"}),s=season(),av=local.get("avatar",null);
-  el.innerHTML=`<p class="hint">Des comptines racontées par une voix douce pendant le changement de cathéter. On le lance depuis l'onglet « Pompe &amp; capteur ».</p>
+  el.innerHTML=`<div id="cg-set"><p class="hint">Des comptines racontées par une voix douce pendant le changement de cathéter. On le lance depuis l'onglet « Pompe &amp; capteur ».</p>
   <label>Thème des comptines</label>
   <div class="cg-themes">${Object.entries(D.themes).map(([k,t])=>`<button class="ghost" data-ct="${k}" aria-pressed="${k===p.theme}">${esc(t.n)}</button>`).join("")}<button class="ghost" data-ct="hasard" aria-pressed="${p.theme==="hasard"}">🎲 Au hasard</button></div>
   <label for="cg-fete">Comptines de fête (en bonus)</label>
@@ -132,7 +132,7 @@ function settings(el){injectCSS();el.id="cg-set";const p=P();chooseKw();
     <li>Lancez le Moment courage, puis préparez le matériel. Après chaque comptine, la voix pose une question à ${esc(kidName())}, qui répond à voix haute.</li>
     <li>Quand vous êtes prêts à poser, touchez discrètement ⚙︎ en haut à droite, puis « Je suis prêt(e) ».</li>
     <li>À la fin de la comptine en cours ou de la suivante (au hasard), la question contient votre mot signal : posez pendant qu'elle répond. Une petite pomme s'allume aussi en haut à gauche.</li>
-    <li>Ensuite, une dernière comptine, et elle gagne une étoile.</li></ol></details>`;
+    <li>Ensuite, une dernière comptine, et elle gagne une étoile.</li></ol></details></div>`;
   $("fete").value=p.fete;$("key").value=local.get("key","hasard");
   el.querySelector(".cg-themes").onclick=async ev=>{const b=ev.target.closest("[data-ct]");if(!b)return;await save({cTheme:b.dataset.ct});settings(el)};
   $("fete").onchange=async()=>{await save({cFete:$("fete").value});settings(el)};
