@@ -249,7 +249,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--mut);min-height:44px;
 <section id="materiel" hidden>
   <div class="card courage-go">
     <h2>🌟 Moment courage</h2>
-    <p class="hint">Des comptines racontées par une voix douce pour accompagner Louise pendant le changement de cathéter. Lancez-le, puis préparez le matériel.</p>
+    <p class="hint">De petites histoires dont Louise est l'héroïne, racontées par une voix douce pendant le changement de cathéter. Lancez-le, puis préparez le matériel.</p>
     <button class="btn wide" id="courageGo">Lancer le Moment courage</button>
   </div>
   <div class="card">
@@ -643,7 +643,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.15.2";
+const APP_VERSION="1.16.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
