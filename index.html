@@ -39,7 +39,8 @@ nav[hidden]{display:none!important}
 <div id="splash" aria-hidden="true">
 <style>
 #splash{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0f5c6b;animation:spOut .45s ease-in 2.75s forwards}
-#splash .sp{display:grid;justify-items:center;gap:18px}
+#splash .sp{position:relative;display:block}
+#splash .nm{position:absolute;left:50%;top:calc(100% + 18px);translate:-50% 0;white-space:nowrap}
 #splash svg{width:min(46vw,210px);height:auto;overflow:visible}
 #splash .apple{transform-origin:256px 330px;animation:spPop .6s cubic-bezier(.2,1.6,.4,1) both}
 #splash .stem{stroke-dasharray:140;stroke-dashoffset:140;animation:spDraw .35s ease-out .45s forwards}
@@ -642,7 +643,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.15.1";
+const APP_VERSION="1.15.2";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
