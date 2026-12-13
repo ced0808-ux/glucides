@@ -609,7 +609,7 @@ const COLS=["aliments","recettes","repas","materiel","changes","prefs","correcti
 const S={aliments:[],recettes:[],repas:[],materiel:[],changes:[],prefs:[],corrections:[],rdv:[]};
 const baseEff=()=>BASE.map(f=>{const o=S.corrections.find(x=>x.id===f.id);return o?{...f,c:+o.c>=0?+o.c:f.c,p:+o.p>0?+o.p:f.p,nc:o.nc!=null?!!o.nc:f.nc,cat:CATS.includes(o.cat)?o.cat:f.cat,fixed:true}:f});
 const mineEff=()=>S.aliments.map(a=>({id:a.id,n:String(a.n),c:+a.c||0,p:+a.p||0,e:EMOJIS.includes(a.e)?a.e:"🍽️",l:String(a.n).toLowerCase(),nc:!!a.nc,cat:CATS.includes(a.cat)?a.cat:"Autres",ean:/^\d{8,14}$/.test(a.ean)?a.ean:"",src:"mine"}));
-let db=null,meal=[],cur=null,ing=[],tts=null,mode="parent",tab="repas",days=14,openChg=null,chgSite=null,game=1,round=null,manualW=false;
+let db=null,meal=[],cur=null,ing=[],tts=null,mode="parent",tab="repas",days=14,openChg=null,chgSite=null,chgAt="",game=1,round=null,manualW=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const r1=x=>Math.round(x*10)/10;
@@ -625,7 +625,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.14.0";
+const APP_VERSION="1.14.1";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -791,7 +791,7 @@ function renderGear(){
     <div class="bar"><i class="${late?"late":""}" style="width:${pct}%"></i></div>
     <div class="hint">${g.last?"Changé "+esc(dateFr(g.last))+(lastSite?" · "+esc(lastSite.site):""):"Appuie sur « Changé » au prochain changement."}${g.stock!=null?" · Stock : <b>"+g.stock+"</b>":""}</div>
     <div class="row" style="margin-top:10px;align-items:stretch"><button class="btn" data-chg="${esc(g.id)}">${open?"Annuler":"Changé"}</button>${due?`<button class="ghost" data-ics="${esc(g.id)}">Ajouter à l'agenda</button>`:""}</div>
-    ${open?`<div class="chg"><div><label for="cAt">Date et heure du changement</label><input id="cAt" type="datetime-local" value="${localInput(new Date())}"></div>
+    ${open?`<div class="chg"><div><label for="cAt">Date et heure du changement</label><input id="cAt" type="datetime-local" value="${chgAt||localInput(new Date())}"></div>
       ${g.sites?`<div><label>Site de pose${sug?` <span class="hint">· suggestion : ${esc(sug)} (le moins récent)</span>`:""}</label><div class="sites">${siteList(g).map(s=>`<button data-site="${esc(s)}" aria-pressed="${chgSite===s}" class="${s===sug?"sug":""}" ${blk.has(s)?`disabled title="Utilisé lors des deux derniers changements"`:""}>${esc(s)}${blk.has(s)?`<br><small>utilisé récemment</small>`:""}</button>`).join("")||`<p class="hint">Aucun site coché : choisis-les dans « Réglages » ci-dessous.</p>`}</div>
       ${blk.size?`<p class="hint">Un même site ne peut pas être réutilisé s'il a servi lors d'un des deux derniers changements (sauf les bras).</p>`:""}</div>`:""}
       <button class="btn" data-ok="${esc(g.id)}">Valider le changement${g.stock!=null?" (stock −1)":""}</button></div>`:""}
@@ -1149,7 +1149,7 @@ $("saveMeal").onclick=async()=>{if(!meal.length)return;const d=new Date();
   if(await put("repas",m)){meal=[];renderMeal();tab="journal";show()}};
 $("gear").onclick=async e=>{
   const t=e.target.closest("button");if(!t)return;const G=gear(),find=id=>G.find(g=>g.id===id);
-  if(t.dataset.chg){openChg=openChg===t.dataset.chg?null:t.dataset.chg;chgSite=null;renderGear()}
+  if(t.dataset.chg){openChg=openChg===t.dataset.chg?null:t.dataset.chg;chgSite=null;chgAt="";renderGear()}
   else if(t.dataset.site){if(t.disabled)return;chgSite=t.dataset.site;renderGear()}
   else if(t.dataset.addsite){const g=find(t.dataset.addsite);if(!g)return;const inp=$("gear").querySelector(`[data-ns="${CSS.escape(g.id)}"]`),n=inp.value.trim().replace(/\s+/g," ");if(!n){inp.focus();return}
     const nm=n.charAt(0).toUpperCase()+n.slice(1);const ex=[...new Set([...(g.siteExtra||[]),nm])],L=[...new Set([...siteList(g),nm])];
@@ -1157,13 +1157,15 @@ $("gear").onclick=async e=>{
   else if(t.dataset.ics){const g=find(t.dataset.ics);if(g)ics(g)}
   else if(t.dataset.ok){const g=find(t.dataset.ok);if(!g)return;if(g.sites&&chgSite&&siteBlocked(g).has(chgSite)){toast("Ce site a servi lors des deux derniers changements : choisis-en un autre.");return}const at=new Date($("cAt").value).getTime()||Date.now();
     const ng={...g,last:at};if(g.stock!=null)ng.stock=Math.max(0,g.stock-1);
-    if(await put("materiel",ng)){await put("changes",{id:uid(),item:g.id,itemName:g.n,at,site:g.sites?chgSite:null,by:myName()||undefined,byRel:myRel()||undefined});openChg=null;chgSite=null;notified.delete(g.id);renderAll()}}
+    if(await put("materiel",ng)){await put("changes",{id:uid(),item:g.id,itemName:g.n,at,site:g.sites?chgSite:null,by:myName()||undefined,byRel:myRel()||undefined});openChg=null;chgSite=null;chgAt="";notified.delete(g.id);renderAll()}}
   else if(t.dataset.save){const g=find(t.dataset.save);if(!g)return;const get=f=>$("gear").querySelector(`[data-g="${CSS.escape(g.id)}"][data-f="${f}"]`).value;
     const d=num(get("days")),s=get("stock").trim(),m=num(get("min"));const ng={...g,days:d>0?d:g.days,stock:s===""?null:Math.round(num(s)||0),min:isFinite(m)?Math.round(m):g.min};
     if(await put("materiel",ng)){notified.delete(g.id);notified.delete(g.id+"-s");renderAll()}}
   else if(t.dataset.rmg){const g=find(t.dataset.rmg);if(g)await put("materiel",{...g,gone:true})}
 };
-$("gear").addEventListener("change",async e=>{const c=e.target.closest("[data-sl]");if(!c)return;const g=gear().find(x=>x.id===c.dataset.sl);if(!g)return;
+// Garde la date et l'heure saisies quand la carte se redessine (choix du site de pose, synchro…)
+$("gear").addEventListener("input",e=>{if(e.target.id==="cAt")chgAt=e.target.value});
+$("gear").addEventListener("change",async e=>{if(e.target.id==="cAt"){chgAt=e.target.value;return}const c=e.target.closest("[data-sl]");if(!c)return;const g=gear().find(x=>x.id===c.dataset.sl);if(!g)return;
   const L=[...$("gear").querySelectorAll(`[data-sl="${CSS.escape(g.id)}"]`)].filter(x=>x.checked).map(x=>x.value);
   if(!L.length){c.checked=true;toast("Garde au moins un site de pose.");return}
   await put("materiel",{...g,siteList:L})});
