@@ -20,13 +20,13 @@ function compute(fam, now) {
   const out = [], name = fam.name || "Louise", sent = fam.sent;
   const add = n => { if (!sent.has(n.key)) out.push(n); };
 
-  // Repas enregistrés dans les 2 dernières heures
+  // Repas enregistrés dans les 4 dernières heures (GitHub lance la tâche avec du retard, parfois plus d'une heure)
   for (const r of fam.repas || []) {
-    if (!r || !r.id || !(r.at > now - 2 * 3600000) || r.at > now + 60000) continue;
+    if (!r || !r.id || !(r.at > now - 4 * 3600000) || r.at > now + 60000) continue;
     const who = r.by ? `${r.by}${r.byRel ? " (" + r.byRel + ")" : ""}` : "Quelqu'un";
     const total = String(Math.round((+r.total || 0) * 10) / 10).replace(".", ",");
     add({ key: "meal-" + r.id, kind: "meals", exceptUid: r.byUid || null,
-      title: `Repas de ${name}`, body: `${who} a enregistré le ${String(r.type || "repas").toLowerCase()} : ${total} g de glucides` });
+      title: `Repas de ${name}`, body: `${who} a enregistré le ${String(r.type || "repas").toLowerCase()} à ${hhmm(r.at)} : ${total} g de glucides` });
   }
 
   // Matériel : 12 h avant l'échéance, puis à l'échéance

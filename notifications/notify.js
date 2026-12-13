@@ -17,6 +17,7 @@ const now = Date.now();
     const tokSnap = await ref.collection("tokens").get();
     const members = tokSnap.docs.map(d => { const x = d.data() || {}; return { uid: d.id, tokens: Object.values(x.tokens || {}).filter(Boolean), prefs: x.prefs || {} }; })
       .filter(m => m.tokens.length);
+    console.log(`${famDoc.id} · ${members.length} personne(s) inscrite(s) aux notifications, ${members.reduce((t, m) => t + m.tokens.length, 0)} téléphone(s)`);
     if (!members.length) continue;
 
     const [repas, materiel, rdv, prefs, sentSnap] = await Promise.all([

@@ -623,7 +623,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.12.2";
+const APP_VERSION="1.13.0";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -1289,10 +1289,10 @@ function renderPush(){
   const can=typeof Notification!=="undefined"&&"serviceWorker" in navigator,perm=can?(permState||Notification.permission):"unsupported";
   let shared=false,vapid=false;try{shared=!!(FB_CFG&&fb&&fb.auth.currentUser&&fam);vapid=!!(FB_CFG&&FB_CFG.vapidKey)}catch(e){}
   $("pushInfo").textContent=!can?"Ce navigateur ne gère pas les notifications. Utilise l'appli installée depuis Chrome."
-    :shared&&vapid?"Les notifications arrivent même appli fermée (avec quelques minutes de décalage), à condition que le téléphone ait du réseau."
+    :shared&&vapid?"Les notifications arrivent même appli fermée, à condition que le téléphone ait du réseau. Le service gratuit qui les envoie passe environ toutes les heures : compte jusqu'à 1 h 30 de décalage pour les repas. Les rappels de matériel partent 12 h avant l'échéance, puis à l'échéance."
     :shared?"Pour recevoir les notifications appli fermée, l'administrateur doit d'abord terminer la configuration (guide NOTIFICATIONS.md). En attendant, elles arrivent quand l'appli est ouverte."
     :"Connecte-toi au carnet familial (Compte et partage) pour recevoir les notifications même appli fermée. Sans compte, elles arrivent seulement appli ouverte.";
-  $("nOn").textContent=perm==="granted"?(pushOn()?"Notifications activées ✓ (appli fermée aussi)":"Notifications activées ✓ (appli ouverte)"):perm==="denied"?"Notifications bloquées : autorise-les dans les réglages du téléphone":"Activer les notifications sur ce téléphone";
+  $("nOn").textContent=perm==="granted"?(pushOn()?"Notifications activées ✓ (appli fermée aussi)":"Activer aussi quand l'appli est fermée"):perm==="denied"?"Notifications bloquées : autorise-les dans les réglages du téléphone":"Activer les notifications sur ce téléphone";
   try{const p=JSON.parse(localStorage.getItem(LS+"-pprefs")||"{}");for(const [k,id] of [["meals","pMeals"],["gear","pGear"],["rdv","pRdv"]])if(k in p)$(id).checked=!!p[k]}catch(e){}
 }
 async function savePushPrefs(){const p=pushPrefs();try{localStorage.setItem(LS+"-pprefs",JSON.stringify(p));localStorage.setItem(LS+"-pmeals",p.meals?"1":"0")}catch(e){}
@@ -1305,6 +1305,12 @@ async function enablePush(){
   if(!shared||!vapid){renderPush();$("pushMsg").textContent=shared?"Activées quand l'appli est ouverte. Pour l'appli fermée, la configuration reste à terminer par l'administrateur.":"Activées quand l'appli est ouverte.";return}
   try{
     $("pushMsg").textContent="Inscription du téléphone…";
+    await registerPush(vapid);
+    $("pushMsg").textContent="Ce téléphone recevra les notifications, même appli fermée ✓";
+  }catch(e){$("pushMsg").textContent="Inscription impossible : "+((e&&(e.message||e.code))||"erreur inconnue")}
+  renderPush();
+}
+async function registerPush(vapid){
     const reg=(await navigator.serviceWorker.getRegistration())||(await navigator.serviceWorker.register("sw.js"));
     await navigator.serviceWorker.ready;
     if(!firebase.messaging)await loadScript(`https://www.gstatic.com/firebasejs/${FBV}/firebase-messaging-compat.js`);
@@ -1313,10 +1319,19 @@ async function enablePush(){
     const u=fb.auth.currentUser,key="t"+Array.from(token.slice(-24)).reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7).toString(36);
     await fb.fs.doc(`families/${fam}/tokens/${u.uid}`).set({tokens:{[key]:token},prefs:pushPrefs(),email:u.email,at:Date.now()},{merge:true});
     try{localStorage.setItem(LS+"-push","1")}catch(e){}
-    $("pushMsg").textContent="Ce téléphone recevra les notifications, même appli fermée ✓";
-  }catch(e){$("pushMsg").textContent="Inscription impossible : "+((e&&(e.message||e.code))||"erreur inconnue")}
-  renderPush();
 }
+// Réinscription automatique et silencieuse : dès que la permission est accordée et le carnet connecté,
+// le téléphone renvoie son jeton (il peut changer ou avoir été effacé côté serveur).
+let pushChecked=false;
+async function ensurePush(){
+  if(pushChecked||typeof Notification==="undefined"||Notification.permission!=="granted")return;
+  let shared=false,vapid=null;try{shared=!!(FB_CFG&&fb&&fb.auth.currentUser&&fam);vapid=FB_CFG&&FB_CFG.vapidKey}catch(e){}
+  if(!shared||!vapid)return;
+  pushChecked=true;
+  try{await registerPush(vapid);renderPush()}catch(e){pushChecked=false}
+}
+const pushTimer=setInterval(()=>{if(pushChecked)clearInterval(pushTimer);else ensurePush()},4000);
+setTimeout(()=>clearInterval(pushTimer),180000);
 $("nOn").onclick=enablePush;
 for(const id of ["pMeals","pGear","pRdv"])$(id).onchange=savePushPrefs;
 async function exportAll(){
