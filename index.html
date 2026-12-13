@@ -625,7 +625,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.14.1";
+const APP_VERSION="1.14.2";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}
@@ -863,7 +863,9 @@ const beads=n=>n?Array.from({length:n},(_,i)=>`<i style="animation-delay:${i*60}
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const synth=typeof speechSynthesis!=="undefined"?speechSynthesis:null;
-function speak(t){if(!t)return;if(tts){tts.speak(t,{language:"fr"}).catch(()=>{});return}
+// La synthèse vocale lit « 1 » au masculin (« un bille ») : on écrit le féminin en toutes lettres
+const FEM=/(^|[^\d,.])(1|21|31|41|51|61) (billes?|étoiles?|pommes?)/g,FEMW={1:"une",21:"vingt et une",31:"trente et une",41:"quarante et une",51:"cinquante et une",61:"soixante et une"};
+function speak(t){if(!t)return;t=String(t).replace(FEM,(m,a,n,w)=>a+FEMW[n]+" "+w);if(tts){tts.speak(t,{language:"fr"}).catch(()=>{});return}
   if(synth){try{synth.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";u.rate=0.95;synth.speak(u)}catch(e){}}}
 function newRound(){
   $("fb").textContent="";$("legend").textContent="1 bille jaune = "+bead()+" g de glucides";
