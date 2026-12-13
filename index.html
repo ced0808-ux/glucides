@@ -40,11 +40,11 @@ nav[hidden]{display:none!important}
 <style>
 /* Animation d'ouverture : 4 variantes tirées au hasard (jamais deux fois de suite la même).
    Couches HTML animées en transform/opacity uniquement, démarrage après le premier affichage. */
-#splash{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0f5c6b;overflow:hidden}
+#splash{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#fff;overflow:hidden}
 #splash.skip{display:none}
-#splash .sp{position:relative;width:min(46vw,210px);aspect-ratio:1}
+#splash .sp{position:relative;width:min(60vw,280px);aspect-ratio:1}
 #splash .l{position:absolute;inset:0}#splash .l svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#splash .nm{position:absolute;left:0;right:0;top:calc(100% + 18px);text-align:center;white-space:nowrap;font:600 clamp(30px,8vw,44px)/1 Fredoka,Nunito,system-ui,sans-serif;color:#fff;opacity:0;transform:translateY(10px)}
+#splash .nm{position:absolute;left:0;right:0;top:calc(100% + 18px);text-align:center;white-space:nowrap;font:600 clamp(30px,8vw,44px)/1 Fredoka,Nunito,system-ui,sans-serif;color:#0f5c6b;opacity:0;transform:translateY(10px)}
 #splash.go{animation:spOut .4s ease-in var(--out,2.7s) forwards}
 #splash.go .nm{animation:spUp .5s ease-out var(--nm,2s) forwards}
 /* 1 : la pomme se dessine */
@@ -81,7 +81,7 @@ nav[hidden]{display:none!important}
 #splash .D .bead{transform:translateY(-140%);opacity:0}
 #splash .D .shine{opacity:0}
 #splash .D .bite{transform:scale(0);transform-origin:89.5% 52.3%}
-#splash .D .cr{position:absolute;width:4.5%;aspect-ratio:1;border-radius:50%;background:#fff3d6;opacity:0}
+#splash .D .cr{position:absolute;width:4.5%;aspect-ratio:1;border-radius:50%;background:#f6c58f;opacity:0}
 #splash.go .D .apple{animation:spPop .55s cubic-bezier(.2,1.5,.4,1) forwards}
 #splash.go .D .stem{animation:spPop .35s cubic-bezier(.2,1.4,.4,1) .45s forwards}
 #splash.go .D .leaf{animation:spPop .5s cubic-bezier(.2,1.5,.4,1) .7s forwards}
@@ -90,6 +90,8 @@ nav[hidden]{display:none!important}
 #splash.go .D .bite{animation:spPop .14s ease-out 1.9s forwards}
 #splash.go .D .eat{animation:spShake .4s ease-in-out 1.9s}
 #splash.go .D .cr{animation:spCrumb .6s ease-out 1.93s forwards}
+#splash .intro{transition:transform .28s ease-in,opacity .28s ease-in}
+#splash .intro.away{transform:scale(.55);opacity:0}
 @keyframes spPop{to{transform:none}}
 @keyframes spIn{to{opacity:1;transform:none}}
 @keyframes spDraw{to{stroke-dashoffset:0}}
@@ -120,14 +122,16 @@ if(seen)end();else{
    A:{h:L("out",`<path d="${AP}" fill="none" stroke="#ff8a80" stroke-width="10" stroke-linejoin="round"/>`)+L("fill",apple)+stem+leaf+L("bead",beadC+shineC),nm:"2.05s",out:"2.75s"},
    B:{h:L("apple",apple)+stem+leaf+`<div class="l bjump">${L("bead",beadC+shineC)}</div>`,nm:"2s",out:"2.7s"},
    C:{h:`<div class="l glow"></div><div class="l grp">${L("apple",apple)}${stem}${leaf}</div>`+L("bead",beadC+shineC),nm:"1.3s",out:"2.4s"},
-   D:{h:`<div class="l eat">${L("apple",apple)}${stem}${leaf}${L("bead",beadC)}${L("shine",shineC)}${L("bite",'<g fill="#0f5c6b"><circle cx="458" cy="208" r="52"/><circle cx="440" cy="268" r="56"/><circle cx="458" cy="330" r="52"/></g>')}</div>`+
+   D:{h:`<div class="l eat">${L("apple",apple)}${stem}${leaf}${L("bead",beadC)}${L("shine",shineC)}${L("bite",'<g fill="#fff"><circle cx="458" cy="208" r="52"/><circle cx="440" cy="268" r="56"/><circle cx="458" cy="330" r="52"/></g>')}</div>`+
       [[75,47,70,-55],[76,42,95,5],[77,55,60,65],[75,60,110,-20],[76,50,85,30]].map(c=>`<i class="cr" style="left:${c[0]}%;top:${c[1]}%;--dx:${c[2]}%;--dy:${c[3]}%"></i>`).join(""),nm:"2.2s",out:"2.85s"}};
   let last="";try{last=localStorage.getItem("glu-splash-last")||""}catch(e){}
   const keys=Object.keys(V).filter(k=>k!==last),k=keys[Math.random()*keys.length|0];try{localStorage.setItem("glu-splash-last",k)}catch(e){}
-  const box=document.getElementById("spBox");box.classList.add(k);box.innerHTML=V[k].h+'<div class="nm"></div>';box.lastChild.textContent=name;
+  const box=document.getElementById("spBox");box.classList.add(k);
+  // départ : le logo entier, comme l'écran de démarrage d'Android, puis il s'efface et l'animation commence
+  box.innerHTML=`<div class="l intro">${L("",apple)}${stem.replace("l stem","l")}${leaf.replace("l leaf","l")}${L("",beadC+shineC)}</div>`+V[k].h+'<div class="nm"></div>';box.lastChild.textContent=name;
   s.style.setProperty("--nm",V[k].nm);s.style.setProperty("--out",V[k].out);
   s.addEventListener("click",end);s.addEventListener("animationend",e=>{if(e.target===s)end()});
-  requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.add("go")));setTimeout(end,6000)}}</script>
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{box.querySelector(".intro").classList.add("away");setTimeout(()=>s.classList.add("go"),260)}));setTimeout(end,6500)}}</script>
 
 <style>
 header{background:var(--main);color:var(--onmain);padding:16px max(4vw,16px) 0}
@@ -690,7 +694,7 @@ const prefs=()=>Object.assign({id:"main",name:"Louise",bead:10,stars:0},S.prefs.
 const gear=()=>{const m=S.materiel;return [...GEAR_DEFAULT.map(g=>m.find(x=>x.id===g.id)||{...g}),...m.filter(x=>!GEAR_DEFAULT.some(g=>g.id===x.id))].filter(g=>!g.gone)};
 let fb=null,fam=null,famInfo=null,syncOK=false;
 const LS="glucides-louise-v2";
-const APP_VERSION="1.17.1";
+const APP_VERSION="1.17.2";
 function loadLocal(){try{const o=JSON.parse(localStorage.getItem(LS)||localStorage.getItem("glucides-louise-v1")||"{}");for(const k of COLS)if(Array.isArray(o[k]))S[k]=o[k]}catch(e){}}
 function saveLocal(){if(db)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 let recent=[];try{recent=JSON.parse(localStorage.getItem(LS+"-recent")||"[]")}catch(e){}

@@ -156,7 +156,8 @@ function micTest(){const out=$("mres");if(!SR){out.textContent=MICTXT.absent;ret
     t.onresult=e=>{got=true;micState="ok";out.textContent="✓ Entendu : « "+e.results[0][0].transcript+" ». Le micro marche."};
     t.onerror=e=>{micErr=e.error;const st=micFromErr(e.error);if(st)micState=st;out.textContent=st?MICTXT[st]+" ("+e.error+")":e.error==="no-speech"?"Je n'ai rien entendu. Réessaie en parlant plus près du téléphone.":"Erreur : "+e.error};
     t.onend=()=>{if(!got&&out.textContent.startsWith("Parle"))out.textContent="Je n'ai rien entendu. Réessaie en parlant plus près du téléphone."};t.start()}catch(e){out.textContent="Impossible de lancer l'écoute : "+e.message}};
-  if(navigator.mediaDevices?.getUserMedia)navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{s.getTracks().forEach(t=>t.stop());run()}).catch(()=>{micState="bloque";out.textContent=MICTXT.bloque});else run()}
+  if(navigator.mediaDevices?.getUserMedia)navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{s.getTracks().forEach(t=>t.stop());run()}).catch(e=>{const n=e&&e.name||"";micErr=n;
+    if(n==="NotFoundError"){out.textContent="Aucun micro trouvé sur ce téléphone ("+n+")."}else if(n==="NotReadableError"){micState="occupe";out.textContent=MICTXT.occupe+" ("+n+")"}else{micState="bloque";out.textContent=MICTXT.bloque+" ("+n+")"}});else run()}
 
 /* ===== L'histoire en comptines ===== */
 let scTheme="princesses",RUN=0,skipF=null,armed=false,slots=0,signalDone=false,au=null;
