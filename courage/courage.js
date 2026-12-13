@@ -126,6 +126,9 @@ function settings(el){injectCSS();el.id="cg-set";const p=P();chooseKw();
   <p class="hint">La photo reste sur ce téléphone, elle n'est envoyée nulle part.</p>
   <div class="cg-avs">${[...Object.keys(D.themes),...Object.keys(D.seasons)].map(t=>costume(t,av)).join("")}</div>
   ${av?`<button class="ghost wide" id="cg-adel" style="margin-top:8px">Supprimer la photo de ce téléphone</button>`:""}
+  <label>Micro (pour que ${esc(kidName())} réponde à voix haute)</label>
+  <button class="ghost wide" id="cg-mtest">🎤 Tester le micro</button>
+  <p class="hint" id="cg-mres" aria-live="polite"></p>
   <label for="cg-reward">Surprise au bout de 10 étoiles</label>
   <input id="cg-reward" maxlength="60" value="${esc(p.reward)}">
   <label>Tableau des étoiles : ${p.stars} sur 10</label>
@@ -143,8 +146,17 @@ function settings(el){injectCSS();el.id="cg-set";const p=P();chooseKw();
   $("selfie").onchange=()=>save({cSelfie:$("selfie").checked});
   let rt=null;$("reward").oninput=()=>{clearTimeout(rt);rt=setTimeout(()=>save({cReward:$("reward").value.trim()}),700)};
   $("reset").onclick=async()=>{await save({cStars:0});settings(el)};
+  $("mtest").onclick=()=>micTest();
   if($("adel"))$("adel").onclick=()=>{local.set("avatar",null);settings(el)};
 }
+
+function micTest(){const out=$("mres");if(!SR){out.textContent=MICTXT.absent;return}
+  out.textContent="Autorisation du micro…";
+  const run=()=>{out.textContent="Parle maintenant, par exemple : bonjour Louise !";let got=false;try{const t=new SR();t.lang="fr-FR";t.interimResults=false;
+    t.onresult=e=>{got=true;micState="ok";out.textContent="✓ Entendu : « "+e.results[0][0].transcript+" ». Le micro marche."};
+    t.onerror=e=>{micErr=e.error;const st=micFromErr(e.error);if(st)micState=st;out.textContent=st?MICTXT[st]+" ("+e.error+")":e.error==="no-speech"?"Je n'ai rien entendu. Réessaie en parlant plus près du téléphone.":"Erreur : "+e.error};
+    t.onend=()=>{if(!got&&out.textContent.startsWith("Parle"))out.textContent="Je n'ai rien entendu. Réessaie en parlant plus près du téléphone."};t.start()}catch(e){out.textContent="Impossible de lancer l'écoute : "+e.message}};
+  if(navigator.mediaDevices?.getUserMedia)navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{s.getTracks().forEach(t=>t.stop());run()}).catch(()=>{micState="bloque";out.textContent=MICTXT.bloque});else run()}
 
 /* ===== L'histoire en comptines ===== */
 let scTheme="princesses",RUN=0,skipF=null,armed=false,slots=0,signalDone=false,au=null;
@@ -153,11 +165,19 @@ const alive=r=>{if(r!==RUN)throw new Stop()};
 function play(name,r){alive(r);return new Promise(res=>{let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(t);au.onended=au.onerror=null;skipF=null;res()};
   au.src="courage/sons/"+name+".mp3";au.onended=fin;au.onerror=fin;skipF=fin;const t=setTimeout(fin,180000);au.play().catch(()=>setTimeout(fin,1500))}).then(()=>alive(r))}
 const wait=(ms,r)=>new Promise(res=>{const t=setTimeout(res,ms);skipF=()=>{clearTimeout(t);res()}}).then(()=>alive(r));
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;let rec=null;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;let rec=null,micState=SR?"inconnu":"absent",micErr="";
+const MICTXT={ok:"Micro : OK, l'appli entend Louise.",bloque:"Micro bloqué : autorisez le micro pour Gluci'Louise (réglages du téléphone ou de Chrome).",service:"Reconnaissance vocale indisponible sur ce téléphone : il faut Chrome et l'appli Google à jour.",reseau:"Reconnaissance vocale : pas de connexion internet.",occupe:"Micro occupé par une autre appli.",absent:"Ce navigateur ne sait pas reconnaître la voix : utilisez Chrome.",inconnu:"Micro pas encore testé."};
+function micFromErr(e){return {"not-allowed":"bloque","service-not-allowed":"service","network":"reseau","audio-capture":"occupe"}[e]||null}
+// Demande l'autorisation du micro dès le lancement (sinon Android peut refuser l'écoute en silence)
+function askMic(){if(!SR||!navigator.mediaDevices?.getUserMedia)return;navigator.mediaDevices.getUserMedia({audio:true}).then(st=>{st.getTracks().forEach(t=>t.stop());if(micState==="inconnu"||micState==="bloque")micState="ok"}).catch(()=>{micState="bloque"})}
 function listen(ms,r){alive(r);$("mic").hidden=false;$("heard").textContent="";const tb=$("tmr");if(tb){tb.hidden=false;tb.innerHTML="<i></i>";tb.firstChild.style.setProperty("--d",ms/1000+"s")}
   return new Promise(res=>{let done=false;const fin=v=>{if(done)return;done=true;clearTimeout(t);try{rec&&rec.abort()}catch(e){}rec=null;const m=$("mic");if(m)m.hidden=true;const tb=$("tmr");if(tb)tb.hidden=true;skipF=null;res(v)};
-    const t=setTimeout(()=>fin(SR?false:null),ms);skipF=()=>fin(null);
-    if(SR){try{rec=new SR();rec.lang="fr-FR";rec.interimResults=false;rec.onresult=e=>{const txt=e.results[0][0].transcript;const h=$("heard");if(h)h.textContent="« "+txt+" »";fin(true)};rec.onerror=()=>{};rec.onend=()=>{if(!done)try{rec&&rec.start()}catch(e){}};rec.start()}catch(e){}}
+    const usable=SR&&!["bloque","service"].includes(micState);
+    const t=setTimeout(()=>fin(usable?false:null),ms);skipF=()=>fin(null);
+    if(usable){let tries=0;const go=()=>{if(done||tries++>12)return;try{rec=new SR();rec.lang="fr-FR";rec.interimResults=false;rec.maxAlternatives=1;
+      rec.onresult=e=>{const txt=e.results[0][0].transcript;micState="ok";const h=$("heard");if(h)h.textContent="« "+txt+" »";fin(true)};
+      rec.onerror=e=>{micErr=e.error||"";const st=micFromErr(micErr);if(st){micState=st;if(st==="bloque"||st==="service")fin(null)}};
+      rec.onend=()=>{if(!done)setTimeout(go,250)};rec.start()}catch(e){setTimeout(go,400)}};go()}
   }).then(v=>{alive(r);return v})}
 let camS=null,ac=null;
 function clic(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type="triangle";o.frequency.setValueAtTime(1400,t);o.frequency.exponentialRampToValueAtTime(700,t+.12);g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.13)}catch(e){}}
@@ -183,8 +203,10 @@ function showQ(text){const L=$("scene").querySelector(".cg-lines");if(L)L.innerH
 async function rhyme(c,r){showRhyme(c);const tm=c.tm||[];let cur=-2;
   au.ontimeupdate=()=>{let k=-1;tm.forEach((t,i)=>{if(au.currentTime>=t-.05)k=i});if(k===cur)return;cur=k;const P=$("scene").querySelectorAll(".cg-lines p");P.forEach((p,i)=>p.classList.toggle("on",i===k));if(P[k])P[k].scrollIntoView({block:"center",behavior:"smooth"})};
   try{await play(c.id,r)}finally{au.ontimeupdate=null}await wait(400,r)}
-let lastT="";
-async function answer(r,ms){const h=await listen(ms,r);let c;if(h===false){do{c=pick(["t1","t2","t3","t4","t5","t6"])}while(c===lastT);lastT=c}else c=pick(["r1","r2","r3","r4","r5","r6"]);await play(c,r)}
+let lastT="",lastR="";
+async function answer(r,ms,q){let h=await listen(ms,r);
+  if(h===false&&q){let c;do{c=pick(["rep1","rep2","rep3"])}while(c===lastR);lastR=c;await play(c,r);await play(q,r);h=await listen(ms,r)}
+  let c;if(h===false){do{c=pick(["t1","t2","t3","t4","t5","t6"])}while(c===lastT);lastT=c}else c=pick(["r1","r2","r3","r4","r5","r6"]);await play(c,r)}
 async function run(){const r=++RUN;armed=false;slots=0;signalDone=false;$("apple").classList.remove("on");
   try{
     const hello=()=>{$("scene").innerHTML=`${duo("👋")}<div class="cg-ttl">Le moment des histoires</div><div class="cg-lines"><p class="q">Installe-toi bien confortablement… C'est parti !</p></div>${tail}`};
@@ -195,8 +217,8 @@ async function run(){const r=++RUN;armed=false;slots=0;signalDone=false;$("apple
       const c=nextRhyme(th);await rhyme(c,r);
       if(armed&&!signalDone&&slots--<=0){
         signalDone=true;armed=false;const kq=nextKq(kw);showQ(kw.q[kq]);$("apple").classList.add("on");
-        await play(`k_${kw.s}_${kq}`,r);await answer(r,15000);setTimeout(()=>{const a=$("apple");if(a)a.classList.remove("on")},1500);after=1}
-      else{showQ(c.q);await play(c.id+"_q",r);await answer(r,15000)}
+        await play(`k_${kw.s}_${kq}`,r);await answer(r,15000,`k_${kw.s}_${kq}`);setTimeout(()=>{const a=$("apple");if(a)a.classList.remove("on")},1500);after=1}
+      else{showQ(c.q);await play(c.id+"_q",r);await answer(r,15000,c.id+"_q")}
       if(signalDone&&after--===0)return finish(r);
       await play(pick(["next1","next2","next3"]),r)}
   }catch(e){if(!(e instanceof Stop))console.error(e)}}
@@ -209,17 +231,17 @@ function build(){if($("st"))return;injectCSS();au=new Audio();au.preload="auto";
   d.innerHTML=`<svg class="cg-decor" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 Q100 30 200 60 T400 50 V160 H0Z" fill="#ffffff55"/><path d="M0 110 Q120 80 230 105 T400 95 V160 H0Z" fill="#ffffff66"/></svg>
   <span id="cg-apple" aria-hidden="true">🍎</span>
   <div class="cg-sh"><button id="cg-pbtn" aria-label="Réglages parents">⚙︎</button></div>
-  <div id="cg-menu" hidden><p id="cg-mkw"></p><button id="cg-arm">Je suis prêt(e)</button><button class="cg-g" id="cg-fin">Terminer et donner l'étoile</button><button class="cg-g" id="cg-quit">Arrêter</button></div>
+  <div id="cg-menu" hidden><p id="cg-mkw"></p><p id="cg-mic2" style="font-size:13px!important"></p><button id="cg-arm">Je suis prêt(e)</button><button class="cg-g" id="cg-fin">Terminer et donner l'étoile</button><button class="cg-g" id="cg-quit">Arrêter</button></div>
   <div id="cg-scene"></div><button id="cg-skip" aria-label="Passer">›</button>
   <input type="file" id="cg-in" accept="image/*" capture="user" hidden>`;
   d.id="cst";document.body.appendChild(d);
   // les éléments de l'overlay ont des id « cg-… » ; l'overlay lui-même est #cst
-  $("quit").onclick=stop;$("pbtn").onclick=()=>{$("menu").hidden=!$("menu").hidden};
+  $("quit").onclick=stop;$("pbtn").onclick=()=>{$("mic2").textContent=MICTXT[micState]+(micErr&&micState!=="ok"?" ("+micErr+")":"");$("menu").hidden=!$("menu").hidden};
   $("arm").onclick=()=>{$("menu").hidden=true;if(signalDone)return;armed=true;slots=0;$("arm").textContent="Signal prévu ✓"};
   $("fin").onclick=()=>{$("menu").hidden=true;RUN++;try{au.pause()}catch(e){}finish(RUN)};
   $("skip").onclick=()=>{if(skipF){try{au.pause()}catch(e){}skipF()}};
 }
-function launch(){build();scTheme=P().theme==="hasard"?pick(Object.keys(D.themes)):curTheme();chooseKw();
+function launch(){build();askMic();scTheme=P().theme==="hasard"?pick(Object.keys(D.themes)):curTheme();chooseKw();
   $("mkw").textContent="Votre mot signal : « "+kw.k+" »";$("arm").textContent="Je suis prêt(e)";$("menu").hidden=true;
   const s=$("st");s.hidden=false;s.style.setProperty("--sky",SKY[scTheme]);try{document.documentElement.style.overflow="hidden"}catch(e){}
   try{au.src="courage/sons/next1.mp3";au.load()}catch(e){}run()}
